@@ -45,7 +45,7 @@ function scope(all){
 const cname=c=>(lang==='ar'?c.name_ar:c.name_en)+(c.ended_at?(lang==='ar'?' (موسم منتهي)':' (ended)'):'');
 /* A removed team stays in the table while it has played matches. */
 const tableTeams=c=>D.teams.filter(x=>x.competition_id===c&&(!x.archived||D.allMatches.some(m=>m.status==='finished'&&(m.home_team_id===x.id||m.away_team_id===x.id))));
-const tlogo=id=>{const u=url(D.team.get(id)?.logo_url);return u?`<img class="tlogo" loading="lazy" alt="" src="${u}">`:''};
+const tlogo=id=>{const u=url(D.team.get(id)?.logo_url);return u?`<span class="tlogo"><img loading="lazy" alt="" src="${u}"></span>`:''};
 const tname=id=>{const x=D.team.get(id);return x?(lang==='en'&&x.name_en)||x.name_ar:''};
 const pname=e=>e.type==='own_goal'?t('og'):D.player.get(e.player_id)?.full_name||'';
 const rules=c=>D.competition_rules.filter(r=>r.competition_id===c).sort((a,b)=>b.version-a.version)[0];
@@ -90,7 +90,7 @@ function byTime(list){
 const views={
 matches(){
   let html='<div class="filters">'+seg('tab',[['all',t('all')],['favs',t('favs')],['comps',t('comps')]],ui.tab);
-  if(ui.tab==='comps')return html+'</div>'+D.competitions.map(c=>`<a class="box row" href="#/competition/${c.id}"><span class="grow"><b>${esc(cname(c))}</b><br><span class="meta">${esc(c.venue||'')}</span></span>${icon('next','flip')}</a>`).join('');
+  if(ui.tab==='comps')return html+'</div>'+D.competitions.map(c=>`<a class="box row" href="#/competition/${c.id}"><span class="grow"><b>${esc(cname(c))}</b><br><span class="meta">${esc(c.venue||'')}</span></span>${icon('next','flip')}</a>`).join('')+`<div class="box row" aria-disabled="true"><span class="grow meta">${t('soon')}</span></div>`;
   if(ui.day===null)ui.day=D.matches.some(m=>day(m)===shift(0))?shift(0):'';
   html+=`<div class="seg">${[[shift(-1),t('yesterday')],[shift(0),t('today')],[shift(1),t('tomorrow')],['',t('allDays')]].map(([v,l])=>`<button data-act="day" data-v="${v}" aria-pressed="${v===ui.day}">${l}</button>`).join('')}<button data-act="cal" aria-expanded="${ui.cal}" aria-label="${t('pickDate')}">${icon('cal')}</button></div>`;
   if(ui.cal)html+=calendar();
@@ -107,7 +107,7 @@ table(){
   const rows=snap?snap.rows:computeStandings(teams,ms,D.match_events,r);
   const before=computeStandings(teams,ms.filter(m=>!day(m)||day(m)<=shift(-7)),D.match_events,r);
   const old=before.some(x=>x.p)?new Map(before.map((x,i)=>[x.team_id,i])):null;
-  return`<label class="meta">${t('pick')}<select data-act="comp">${D.competitions.map(x=>`<option value="${x.id}" ${x.id===c.id?'selected':''}>${esc(cname(x))}</option>`).join('')}</select></label>
+  return`<label class="meta">${t('pick')}<select data-act="comp">${D.competitions.map(x=>`<option value="${x.id}" ${x.id===c.id?'selected':''}>${esc(cname(x))}</option>`).join('')}<option disabled>${t('soon')}</option></select></label>
   <p class="meta">${t(snap?'official':'computed')}</p>
   <table class="tbl"><thead><tr><th>#</th><th class="name">${t('team')}</th>${['P','W','D','L','G','GD','Pts'].map(k=>`<th>${t(k)}</th>`).join('')}</tr></thead><tbody>
   ${rows.map((x,i)=>{const gd=x.gf-x.ga,mv=old&&x.p&&!snap?old.get(x.team_id)-i:0;return`<tr><td>${i+1}${mv?`<span class="${mv>0?'up':'down'}" title="${Math.abs(mv)}">${icon(mv>0?'up':'down')}</span>`:''}</td><td class="name"><a href="#/team/${x.team_id}">${tlogo(x.team_id)}${esc(tname(x.team_id))}</a></td><td>${x.p}</td><td>${x.w}</td><td>${x.d}</td><td>${x.l}</td><td dir="ltr">${x.gf}:${x.ga}</td><td dir="ltr">${gd>0?'+':''}${gd}</td><td><b>${x.pts}</b></td></tr>`}).join('')}
@@ -115,7 +115,7 @@ table(){
 },
 stats(){
   const type={goals:['goal','penalty'],assists:null,yellows:['yellow'],reds:['red']}[ui.stat];
-  return`<label class="meta">${t('pick')}<select data-act="comp">${D.competitions.map(x=>`<option value="${x.id}" ${x.id===ui.comp?'selected':''}>${esc(cname(x))}</option>`).join('')}</select></label>`
+  return`<label class="meta">${t('pick')}<select data-act="comp">${D.competitions.map(x=>`<option value="${x.id}" ${x.id===ui.comp?'selected':''}>${esc(cname(x))}</option>`).join('')}<option disabled>${t('soon')}</option></select></label>`
   +seg('stat',['goals','assists','yellows','reds'].map(k=>[k,t(k)]),ui.stat)+leaderList(leaders(ui.comp,type));
 },
 competition(id){
@@ -233,8 +233,8 @@ function render(){
   if(D){scope(v==='admin'&&isStaff());$('#main').innerHTML=views[v](id);if(v==='admin'&&isStaff())App.admin.after()}
   Account.paint();
 }
-let tid;function toast(k){say(t(k))}
-function say(text){$('#toast').textContent=text;clearTimeout(tid);tid=setTimeout(()=>$('#toast').textContent='',5000)}
+let tid;function toast(k){say(t(k),k==='saved'?1500:undefined)}
+function say(text,ms=4000){$('#toast').textContent=text;clearTimeout(tid);tid=setTimeout(()=>$('#toast').textContent='',ms)}
 async function session(s){
   const id=s?.user?.id||null;
   if(id===uid)return;

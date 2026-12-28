@@ -487,7 +487,7 @@ async function run(fn,el){
   try{
     const r=await fn();
     if(r===false)return;
-    await A.reload();A.render();A.say(L('اتحفظ','Saved'));
+    await A.reload();A.render();A.say(L('اتحفظ','Saved'),1500);
   }catch(e){console.error(e);A.say(e instanceof Stop?e.message:L('حصلت مشكلة. جرّب تاني.','Something went wrong. Try again.'))}
   finally{if(el)el.disabled=false}
 }
