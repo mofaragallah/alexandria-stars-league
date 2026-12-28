@@ -26,16 +26,26 @@ async function load(){
   const names=['competitions','competition_rules','teams','players','squad_members','matches','match_events','standings_snapshots','featured_picks','news','lineups','lineup_players'];
   const res=await Promise.all(names.map(all));
   D=Object.fromEntries(names.map((n,i)=>[n,res[i]]));
-  D.allComps=D.competitions;D.competitions=D.competitions.filter(c=>!c.archived).sort((a,b)=>a.sort-b.sort);
-  D.team=new Map(D.teams.map(x=>[x.id,x]));D.player=new Map(D.players.map(x=>[x.id,x]));D.comp=new Map(D.competitions.map(x=>[x.id,x]));
-  D.matches=D.matches.filter(m=>D.comp.has(m.competition_id)).sort((a,b)=>(day(b)||'').localeCompare(day(a)||''));
+  D.allComps=[...D.competitions].sort((a,b)=>a.sort-b.sort);
+  D.team=new Map(D.teams.map(x=>[x.id,x]));D.player=new Map(D.players.map(x=>[x.id,x]));
+  D.allMatches=D.matches.sort((a,b)=>(day(b)||'').localeCompare(day(a)||''));
   D.events=new Map();for(const e of D.match_events){if(!D.events.has(e.match_id))D.events.set(e.match_id,[]);D.events.get(e.match_id).push(e)}
   for(const l of D.events.values())l.sort((a,b)=>(a.minute??999)-(b.minute??999));
-  ui.comp||=D.competitions.at(-1)?.id;
+  scope(false);
   const s=await sb.from('site_settings').select('logo_url').maybeSingle();
   D.logo=s.error?store.get('logo',''):s.data?.logo_url||'';store.set('logo',D.logo);
 }
-const cname=c=>lang==='ar'?c.name_ar:c.name_en;
+/* The public sees visible competitions only; the admin panel works on all of them. */
+function scope(all){
+  D.competitions=all?D.allComps:D.allComps.filter(c=>!c.archived);
+  D.comp=new Map(D.competitions.map(x=>[x.id,x]));
+  D.matches=D.allMatches.filter(m=>D.comp.has(m.competition_id));
+  if(!all&&!D.comp.has(ui.comp))ui.comp=(D.competitions.filter(c=>!c.ended_at).at(-1)||D.competitions.at(-1))?.id;
+}
+const cname=c=>(lang==='ar'?c.name_ar:c.name_en)+(c.ended_at?(lang==='ar'?' (موسم منتهي)':' (ended)'):'');
+/* A removed team stays in the table while it has played matches. */
+const tableTeams=c=>D.teams.filter(x=>x.competition_id===c&&(!x.archived||D.allMatches.some(m=>m.status==='finished'&&(m.home_team_id===x.id||m.away_team_id===x.id))));
+const tlogo=id=>{const u=url(D.team.get(id)?.logo_url);return u?`<img class="tlogo" loading="lazy" alt="" src="${u}">`:''};
 const tname=id=>{const x=D.team.get(id);return x?(lang==='en'&&x.name_en)||x.name_ar:''};
 const pname=e=>e.type==='own_goal'?t('og'):D.player.get(e.player_id)?.full_name||'';
 const rules=c=>D.competition_rules.filter(r=>r.competition_id===c).sort((a,b)=>b.version-a.version)[0];
@@ -51,9 +61,9 @@ function card(m,link=true){
   const c=D.comp.get(m.competition_id),played=m.status==='finished'||m.status==='live';
   const meta=[fmtDay(day(m)),fmtTime(m),m.venue].filter(Boolean).map(esc).join('، ');
   return`<${link?`a href="#/match/${m.id}"`:'div'} class="match"><div class="league">${esc(cname(c))}</div><div class="meta">${meta}</div>
-  <div class="board"><div class="side">${esc(tname(m.home_team_id))}</div>
+  <div class="board"><div class="side">${tlogo(m.home_team_id)}${esc(tname(m.home_team_id))}</div>
   <div class="mid"><div class="status ${m.status}">${t('st_'+m.status)}${minute(m)}</div><div class="score">${played?`<span>${m.home_score??0}</span><span aria-hidden="true">:</span><span>${m.away_score??0}</span>`:'<span>-</span>'}</div></div>
-  <div class="side">${esc(tname(m.away_team_id))}</div>
+  <div class="side">${tlogo(m.away_team_id)}${esc(tname(m.away_team_id))}</div>
   <div class="scorers">${scorers(m,m.home_team_id)}</div><div></div><div class="scorers">${scorers(m,m.away_team_id)}</div></div>
   ${played&&m.estimated?`<span class="tag">${t('unconfirmed')}</span>`:''}</${link?'a':'div'}>`;
 }
@@ -91,8 +101,8 @@ matches(){
   return html+(byTime(l)||empty('noMatches'));
 },
 table(){
-  const c=D.comp.get(ui.comp),r=rules(c.id);
-  const teams=D.teams.filter(x=>x.competition_id===c.id),ms=D.matches.filter(m=>m.competition_id===c.id);
+  const c=D.comp.get(ui.comp);if(!c)return empty('noData');
+  const r=rules(c.id),teams=tableTeams(c.id),ms=D.matches.filter(m=>m.competition_id===c.id);
   const snap=D.standings_snapshots.find(s=>s.competition_id===c.id&&s.active&&s.is_override);
   const rows=snap?snap.rows:computeStandings(teams,ms,D.match_events,r);
   const before=computeStandings(teams,ms.filter(m=>!day(m)||day(m)<=shift(-7)),D.match_events,r);
@@ -100,7 +110,7 @@ table(){
   return`<label class="meta">${t('pick')}<select data-act="comp">${D.competitions.map(x=>`<option value="${x.id}" ${x.id===c.id?'selected':''}>${esc(cname(x))}</option>`).join('')}</select></label>
   <p class="meta">${t(snap?'official':'computed')}</p>
   <table class="tbl"><thead><tr><th>#</th><th class="name">${t('team')}</th>${['P','W','D','L','G','GD','Pts'].map(k=>`<th>${t(k)}</th>`).join('')}</tr></thead><tbody>
-  ${rows.map((x,i)=>{const gd=x.gf-x.ga,mv=old&&x.p&&!snap?old.get(x.team_id)-i:0;return`<tr><td>${i+1}${mv?`<span class="${mv>0?'up':'down'}" title="${Math.abs(mv)}">${icon(mv>0?'up':'down')}</span>`:''}</td><td class="name"><a href="#/team/${x.team_id}">${esc(tname(x.team_id))}</a></td><td>${x.p}</td><td>${x.w}</td><td>${x.d}</td><td>${x.l}</td><td dir="ltr">${x.gf}:${x.ga}</td><td dir="ltr">${gd>0?'+':''}${gd}</td><td><b>${x.pts}</b></td></tr>`}).join('')}
+  ${rows.map((x,i)=>{const gd=x.gf-x.ga,mv=old&&x.p&&!snap?old.get(x.team_id)-i:0;return`<tr><td>${i+1}${mv?`<span class="${mv>0?'up':'down'}" title="${Math.abs(mv)}">${icon(mv>0?'up':'down')}</span>`:''}</td><td class="name"><a href="#/team/${x.team_id}">${tlogo(x.team_id)}${esc(tname(x.team_id))}</a></td><td>${x.p}</td><td>${x.w}</td><td>${x.d}</td><td>${x.l}</td><td dir="ltr">${x.gf}:${x.ga}</td><td dir="ltr">${gd>0?'+':''}${gd}</td><td><b>${x.pts}</b></td></tr>`}).join('')}
   </tbody></table><p class="meta">${t('legend')}</p>`;
 },
 stats(){
@@ -130,33 +140,33 @@ match(id){
   <p class="meta"><a href="#/team/${m.home_team_id}">${esc(tname(m.home_team_id))}</a> / <a href="#/team/${m.away_team_id}">${esc(tname(m.away_team_id))}</a></p>`;
 },
 team(id){
-  const x=D.team.get(id);if(!x)return views.matches();
+  const x=D.team.get(id);if(!x||!D.comp.has(x.competition_id))return views.matches();
   const ms=D.matches.filter(m=>m.home_team_id===id||m.away_team_id===id);
   const snap=D.standings_snapshots.find(s=>s.competition_id===x.competition_id&&s.active&&s.is_override);
-  const rows=snap?snap.rows:computeStandings(D.teams.filter(y=>y.competition_id===x.competition_id),D.matches.filter(m=>m.competition_id===x.competition_id),D.match_events,rules(x.competition_id));
+  const rows=snap?snap.rows:computeStandings(tableTeams(x.competition_id),D.matches.filter(m=>m.competition_id===x.competition_id),D.match_events,rules(x.competition_id));
   const i=rows.findIndex(y=>y.team_id===id),sq=D.squad_members.filter(s=>s.team_id===id).sort((a,b)=>(a.shirt_number??999)-(b.shirt_number??999));
   const fx=ms.filter(m=>m.status!=='finished'),rs=ms.filter(m=>m.status==='finished');
-  return`<div class="box row"><span class="grow"><b>${esc(tname(id))}</b><br><span class="meta">${t('pos')} ${i+1}، ${rows[i]?.pts??0} ${t('points')}</span></span><button class="iconbtn" data-act="fav" data-v="${id}" aria-pressed="${favs.has(id)}" aria-label="${t(favs.has(id)?'unfav':'fav')}" style="${favs.has(id)?'color:var(--gold-ink)':''}">${icon('star')}</button></div>
+  return`<div class="box row">${tlogo(id)}<span class="grow"><b>${esc(tname(id))}</b><br><span class="meta">${t('pos')} ${i+1}، ${rows[i]?.pts??0} ${t('points')}</span></span><button class="iconbtn" data-act="fav" data-v="${id}" aria-pressed="${favs.has(id)}" aria-label="${t(favs.has(id)?'unfav':'fav')}" style="${favs.has(id)?'color:var(--gold-ink)':''}">${icon('star')}</button></div>
   ${fx.length?`<h2>${t('fixtures')}</h2>${fx.map(m=>card(m)).join('')}`:''}${rs.length?`<h2>${t('results')}</h2>${rs.map(m=>card(m)).join('')}`:''}
   <h2>${t('squad')}</h2><div class="box">${sq.length?sq.map(s=>`<a class="row" href="#/player/${s.player_id}">${avatar(s.player_id)}<span class="grow">${esc(D.player.get(s.player_id)?.full_name)}<br><span class="meta">${esc(s.position||'')}</span></span><b>${s.shirt_number??''}</b></a>`).join(''):`<p class="empty">${t('emptySquad')}</p>`}</div>`;
 },
 player(id){
   const p=D.player.get(id);if(!p)return views.matches();
-  const sq=D.squad_members.filter(s=>s.player_id===id);
-  const ev=D.match_events.filter(e=>e.player_id===id),n=ty=>ev.filter(e=>ty.includes(e.type)).length;
+  const sq=D.squad_members.filter(s=>s.player_id===id&&D.comp.has(s.competition_id));
+  const seen=new Set(D.matches.map(m=>m.id)),ev=D.match_events.filter(e=>e.player_id===id&&seen.has(e.match_id)),n=ty=>ev.filter(e=>ty.includes(e.type)).length;
   const ids=new Set([...ev.map(e=>e.match_id),...D.match_events.filter(e=>e.assist_player_id===id).map(e=>e.match_id)]);
   const info=[p.birth_year&&p.details_confirmed&&`${t('age')}: ${new Date().getFullYear()-p.birth_year}`,...sq.map(s=>[s.position&&`${t('position')}: ${s.position}`,s.shirt_number&&`${t('shirt')}: ${s.shirt_number}`].filter(Boolean).join('، '))].filter(Boolean);
   return`<div class="box row">${avatar(id)}<span class="grow"><b>${esc(p.full_name)}</b><br>${sq.map(s=>`<a class="meta" href="#/team/${s.team_id}">${esc(tname(s.team_id))}</a>`).join(' ')}<br><span class="meta">${info.map(esc).join('، ')}</span></span></div>
-  <div class="box">${[['goals',n(['goal','penalty'])],['assists',D.match_events.filter(e=>e.assist_player_id===id).length],['yellows',n(['yellow'])],['reds',n(['red'])]].map(([k,v])=>`<div class="row"><span class="grow">${t(k)}</span><b>${v}</b></div>`).join('')}</div>
+  <div class="box">${[['goals',n(['goal','penalty'])],['assists',D.match_events.filter(e=>e.assist_player_id===id&&seen.has(e.match_id)).length],['yellows',n(['yellow'])],['reds',n(['red'])]].map(([k,v])=>`<div class="row"><span class="grow">${t(k)}</span><b>${v}</b></div>`).join('')}</div>
   <h2>${t('history')}</h2>${D.matches.filter(m=>ids.has(m.id)).map(m=>card(m)).join('')||empty('noData')}`;
 },
 news(){
-  const l=D.news.filter(n=>n.published).sort((a,b)=>b.pinned-a.pinned||String(b.published_at).localeCompare(String(a.published_at)));
+  const l=D.news.filter(n=>n.published&&(!n.competition_id||D.comp.has(n.competition_id))).sort((a,b)=>b.pinned-a.pinned||String(b.published_at).localeCompare(String(a.published_at)));
   return l.map(n=>`<article class="box news">${url(n.image_url)?`<img loading="lazy" alt="" src="${url(n.image_url)}">`:''}<h2>${n.pinned?icon('pin'):''}${esc(n.title)}</h2>${D.comp.has(n.competition_id)?`<span class="tag">${esc(cname(D.comp.get(n.competition_id)))}</span>`:''}<p>${esc(n.body).replace(/\n/g,'<br>')}</p>${n.match_id?`<a class="btn ghost" href="#/match/${n.match_id}">${t('matches')}</a> `:''}${n.team_id?`<a class="btn ghost" href="#/team/${n.team_id}">${esc(tname(n.team_id))}</a> `:''}${url(n.facebook_url)?`<a class="btn ghost" href="${url(n.facebook_url)}" target="_blank" rel="noopener">${icon('ext')}Facebook</a>`:''}</article>`).join('')
   ||`<div class="box empty">${t('noNews')}<p><a class="btn" href="${CONFIG.facebook}" target="_blank" rel="noopener">${icon('ext')}${t('fbPage')}</a></p></div>`;
 },
 register(){
-  const open=D.competitions.filter(c=>rules(c.id)?.registration_open);
+  const open=D.competitions.filter(c=>!c.ended_at&&rules(c.id)?.registration_open);
   if(!open.length)return empty('closed');
   return`<h2>${t('register')}</h2><form class="box" data-form="register">
   <label>${t('teamName')}<input name="team_name" required minlength="2" maxlength="60"></label>
@@ -180,7 +190,7 @@ me(){
   const theme=store.get('theme','system');
   return`${user?'':Auth.view()}
   <h2>${t('lang')}</h2>${seg('lang',[['ar','العربية'],['en','English']],lang)}<h2>${t('theme')}</h2>${seg('theme',[['light',t('light')],['dark',t('dark')],['system',t('system')]],theme)}
-  <h2>${t('favs')}</h2><div class="box">${[...favs].filter(i=>D.team.has(i)).map(i=>`<a class="row" href="#/team/${i}">${esc(tname(i))}</a>`).join('')||`<p class="meta">${t('noFavs')}</p>`}</div>
+  <h2>${t('favs')}</h2><div class="box">${[...favs].filter(i=>D.comp.has(D.team.get(i)?.competition_id)).map(i=>`<a class="row" href="#/team/${i}">${esc(tname(i))}</a>`).join('')||`<p class="meta">${t('noFavs')}</p>`}</div>
   <a class="btn ghost" href="#/register">${icon('plus')}${t('register')}</a>`;
 }};
 function leaders(comp,types){
@@ -210,7 +220,7 @@ function render(){
   $('#nav').innerHTML=[['matches','cal'],['table','table'],['stats','chart'],['news','news'],['me','user'],...(isStaff()?[['admin','star']]:[])].map(([k,i])=>`<a href="#/${k}" ${(account?'me':v)===k?'aria-current="page"':''}>${icon(i)}${t(k)}</a>`).join('');
   $('#banner').innerHTML=preview?`<span>${t('previewing')}</span><button class="btn ghost" data-a="preview" data-v="0">${t('exit')}</button>`:'';
   if(needName){$('#nav').innerHTML='';$('#main').innerHTML=Auth.nameView();Account.paint();return}
-  if(D){$('#main').innerHTML=views[v](id);if(v==='admin'&&isStaff())App.admin.after()}
+  if(D){scope(v==='admin'&&isStaff());$('#main').innerHTML=views[v](id);if(v==='admin'&&isStaff())App.admin.after()}
   Account.paint();
 }
 let tid;function toast(k){say(t(k))}
@@ -266,7 +276,7 @@ addEventListener('hashchange',()=>{render();scrollTo(0,0)});
 window.App={sb,esc,icon,store,card,day,fmtDay,say,render,t,
   named(n){profile={...profile,display_name:n};needName=false;render()},
   async aiParse(text,m){const{data,error}=await sb.functions.invoke('assistant',{body:{mode:'parse',text,match_id:m.id}});if(error||!data?.type)return null;return data},
-  today:()=>shift(0),reload:async()=>{await load();Account.refresh()},
+  today:()=>shift(0),tableTeams,tlogo,reload:async()=>{await load();Account.refresh()},
   get D(){return D},get lang(){return lang},get user(){return user},get roles(){return roles},get profile(){return profile},get needName(){return needName},
   get preview(){return preview},set preview(v){preview=v}};
 async function boot(){
