@@ -18,8 +18,11 @@ const pn=id=>D().player.get(id)?.full_name||'';
 const rules=c=>D().competition_rules.filter(r=>r.competition_id===c).sort((a,b)=>b.version-a.version)[0];
 const roster=team=>D().squad_members.filter(s=>s.team_id===team).sort((a,b)=>(a.shirt_number??999)-(b.shirt_number??999)||pn(a.player_id).localeCompare(pn(b.player_id),'ar'));
 const opt=(v,l,cur)=>`<option value="${esc(v)}" ${String(v)===String(cur??'')?'selected':''}>${esc(l)}</option>`;
-const teamOpts=(list,cur,blank)=>(blank?opt('',blank,cur):'')+D().competitions.map(c=>{const l=list.filter(t=>t.competition_id===c.id);return l.length?`<optgroup label="${esc(c.name_ar)}">${l.map(t=>opt(t.id,t.name_ar,cur)).join('')}</optgroup>`:''}).join('');
-const compOpts=(cur,blank,list=D().competitions)=>(blank?opt('',blank,cur):'')+list.map(c=>opt(c.id,c.name_ar,cur)).join('');
+const tag=c=>(c.ended_at?L(' (خلص)',' (ended)'):'')+(c.archived?L(' (مخفية)',' (hidden)'):'');
+const mainComp=()=>(D().competitions.find(c=>!c.archived&&!c.ended_at&&compAdmin(c.id))||D().competitions.find(c=>compAdmin(c.id)))?.id;
+const opened=new Set();
+const teamOpts=(list,cur,blank)=>(blank?opt('',blank,cur):'')+D().competitions.map(c=>{const l=list.filter(t=>t.competition_id===c.id&&(!t.archived||t.id===cur));return l.length?`<optgroup label="${esc(c.name_ar+tag(c))}">${l.map(t=>opt(t.id,t.name_ar,cur)).join('')}</optgroup>`:''}).join('');
+const compOpts=(cur,blank,list=D().competitions)=>(blank?opt('',blank,cur):'')+list.map(c=>opt(c.id,c.name_ar+tag(c),cur)).join('');
 const field=(label,name,val='',attrs='')=>`<label>${label}<input name="${name}" value="${esc(val)}" ${attrs}></label>`;
 const btn=(a,v,label,cls='ghost')=>`<button type="button" class="btn ${cls}" data-a="${a}" data-v="${esc(v)}">${label}</button>`;
 const head=(title,back='#/admin')=>`<div class="ahead"><a class="iconbtn" href="${back}" aria-label="${L('رجوع','Back')}">${icon('back','flip')}</a><h2>${title}</h2></div>`;
@@ -47,6 +50,15 @@ async function upload(file,path){
   const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.82));
   const name=`${path}-${Date.now()}.jpg`;
   await ok(sb.storage.from('media').upload(name,blob,{contentType:'image/jpeg'}));
+  return sb.storage.from('media').getPublicUrl(name).data.publicUrl;
+}
+/* PNG keeps a transparent background; 256px is plenty for a logo. */
+async function uploadLogo(file,path){
+  let img;try{img=await createImageBitmap(file)}catch{throw new Stop(L('الملف ده مش صورة مقروءة.','This file is not a readable image.'))}
+  const k=Math.min(1,256/Math.max(img.width,img.height)),c=document.createElement('canvas');
+  c.width=Math.max(1,Math.round(img.width*k));c.height=Math.max(1,Math.round(img.height*k));c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+  const blob=await new Promise(r=>c.toBlob(r,'image/png')),name=`${path}-${Date.now()}.png`;
+  await ok(sb.storage.from('media').upload(name,blob,{contentType:'image/png'}));
   return sb.storage.from('media').getPublicUrl(name).data.publicUrl;
 }
 async function findOrAddPlayer(team,name){
@@ -109,19 +121,19 @@ home(){
   <div class="box">${btn('preview','1',L('شوف الموقع كزائر','Preview as guest'))}</div>`;
 },
 matches(){
-  const comp=store.get('acomp','')||D().competitions[0]?.id;
+  const comp=store.get('acomp','')||mainComp();
   const list=D().matches.filter(m=>m.competition_id===comp);
   return head(L('الماتشات','Matches'))+`<label>${L('البطولة','Competition')}<select data-pick="acomp">${compOpts(comp)}</select></label>
   ${compAdmin(comp)?`<a class="btn" href="#/admin/match/new">${L('ماتش جديد','New match')}</a>`:''}<div class="box">${list.map(matchRow).join('')||`<p class="empty">${L('مفيش ماتشات','No matches')}</p>`}</div>`;
 },
 match(id){
-  const isNew=id==='new',m=isNew?{competition_id:store.get('acomp','')||D().competitions[0]?.id,status:'scheduled',venue:''}:D().matches.find(x=>x.id===id);
-  if(!m||!compAdmin(m.competition_id))return denied();
+  const isNew=id==='new',m=isNew?{competition_id:[store.get('acomp',''),mainComp()].find(i=>D().comp.get(i)&&!D().comp.get(i).ended_at),status:'scheduled',venue:''}:D().matches.find(x=>x.id===id);
+  if(!m||!D().comp.has(m.competition_id)||!compAdmin(m.competition_id))return denied();
   const teams=D().teams.filter(t=>t.competition_id===m.competition_id);
   const time=m.kickoff_at&&m.time_confirmed?new Date(m.kickoff_at).toTimeString().slice(0,5):'';
   const venue=m.venue||(isNew?D().comp.get(m.competition_id).venue:'');
   const details=`<form class="box" data-af="match" data-id="${isNew?'':m.id}">
-  ${isNew?`<label>${L('البطولة','Competition')}<select data-pick="acomp" name="competition_id">${compOpts(m.competition_id,null,D().competitions.filter(c=>compAdmin(c.id)))}</select></label>`:''}
+  ${isNew?`<label>${L('البطولة','Competition')}<select data-pick="acomp" name="competition_id">${compOpts(m.competition_id,null,D().competitions.filter(c=>compAdmin(c.id)&&!c.ended_at))}</select></label>`:''}
   <div class="two"><label>${L('صاحب الأرض','Home')}<select name="home_team_id" required>${teamOpts(teams,m.home_team_id,'-')}</select></label>
   <label>${L('الضيف','Away')}<select name="away_team_id" required>${teamOpts(teams,m.away_team_id,'-')}</select></label>
   ${field(L('التاريخ','Date'),'date',A.day(m)||'','type="date"')}${field(L('الساعة','Time'),'time',time,'type="time"')}
@@ -154,10 +166,13 @@ squads(team){
   const teams=myTeams(),t=teams.find(x=>x.id===team);
   let h=head(L('القوايم والفرق','Squads & teams'))+`<label>${L('الفريق','Team')}<select data-go="#/admin/squads/">${teamOpts(teams,team,L('اختار فريق','Pick a team'))}</select></label>`;
   if(!t){
-    const comps=D().competitions.filter(c=>compAdmin(c.id));
+    const comps=D().competitions.filter(c=>compAdmin(c.id)&&!c.ended_at);
     return h+(comps.length?`<form class="box" data-af="team"><label>${L('فريق جديد','New team')}<input name="name_ar" required maxlength="60"></label><label>${L('البطولة','Competition')}<select name="competition_id">${compOpts(null,null,comps)}</select></label><button class="btn">${L('ضيف الفريق','Add team')}</button></form>`:'');
   }
   const r=rules(t.competition_id),sq=roster(t.id);
+  if(compAdmin(t.competition_id))h+=`<form class="box" data-af="teamlogo" data-id="${t.id}">${t.logo_url?`<img class="logo-now" alt="${L('لوجو الفريق','Team logo')}" src="${esc(t.logo_url)}">`:`<p class="meta">${L('الفريق ملوش لوجو.','No logo yet.')}</p>`}
+  <label>${L('لوجو الفريق (PNG أو JPG أو WebP)','Team logo (PNG, JPG or WebP)')}<input name="logo" type="file" accept="image/png,image/jpeg,image/webp" required></label>
+  <button class="btn">${L('احفظ اللوجو','Save logo')}</button> ${t.logo_url?btn('dellogo',t.id,L('شيل اللوجو','Remove logo')):''}</form>`;
   h+=`<p class="meta">${L(`${sq.length} لاعب. المسموح من ${r.squad_min} لـ ${r.squad_max}.`,`${sq.length} players. Allowed ${r.squad_min} to ${r.squad_max}.`)}</p>
   <form class="box" data-af="addplayer" data-id="${t.id}"><label>${L('لاعب جديد','New player')}<input name="name" required minlength="2" maxlength="60"></label><button class="btn">${L('ضيف','Add')}</button></form>
   <div class="box">${sq.map(s=>{const p=D().player.get(s.player_id);return`<details class="prow"><summary>${s.shirt_number?`<b dir="ltr">${s.shirt_number}</b> `:''}${esc(p.full_name)} <span class="meta">${esc(s.position||'')}</span></summary>
@@ -165,7 +180,7 @@ squads(team){
     <div class="two">${field(L('رقم القميص','Shirt'),'shirt',s.shirt_number??'','type="number" min="1" max="99"')}<label>${L('المركز','Position')}<select name="position">${opt('','-',s.position)}${POS.map(x=>opt(x,x,s.position)).join('')}</select></label>
     ${field(L('سنة الميلاد','Birth year'),'birth_year',p.birth_year??'','type="number" min="1940" max="2025"')}<label>${L('صورة','Photo')}<input name="photo" type="file" accept="image/jpeg,image/png,image/webp"></label></div>
     <button class="btn">${L('احفظ','Save')}</button> ${btn('unsquad',p.id+'~'+t.id,L('شيله من القايمة','Remove'),'danger')}</form></details>`}).join('')||`<p class="empty">${L('القايمة فاضية','Empty squad')}</p>`}</div>`;
-  if(compAdmin(t.competition_id))h+=`<form class="box" data-af="team" data-id="${t.id}">${field(L('اسم الفريق','Team name'),'name_ar',t.name_ar,'required maxlength="60"')}${field(L('الاسم بالإنجليزي','English name'),'name_en',t.name_en||'','maxlength="60" dir="ltr"')}<button class="btn ghost">${L('احفظ اسم الفريق','Save team')}</button></form>`;
+  if(compAdmin(t.competition_id))h+=`<form class="box" data-af="team" data-id="${t.id}">${field(L('اسم الفريق','Team name'),'name_ar',t.name_ar,'required maxlength="60"')}${field(L('الاسم بالإنجليزي','English name'),'name_en',t.name_en||'','maxlength="60" dir="ltr"')}<button class="btn ghost">${L('احفظ اسم الفريق','Save team')}</button> ${t.archived?btn('restoreteam',t.id,L('رجّع الفريق','Restore team')):btn('delteam',t.id,L('احذف الفريق','Delete team'),'danger')}</form>`;
   return h;
 },
 lineups(){
@@ -222,24 +237,38 @@ comps(){
   const list=D().competitions.filter(c=>compAdmin(c.id));
   const num=(l,k,v)=>field(l,k,v??'','type="number" min="0" inputmode="numeric"');
   return head(L('البطولات والقواعد','Competitions and rules'))+list.map(c=>{const r=rules(c.id)||{},pick=D().featured_picks.find(f=>f.competition_id===c.id)?.player_id,ids=D().squad_members.filter(s=>s.competition_id===c.id);
-  return`<details class="box"><summary><b>${esc(c.name_ar)}</b></summary>
+  const teams=D().teams.filter(t=>t.competition_id===c.id).sort((a,b)=>a.archived-b.archived||a.name_ar.localeCompare(b.name_ar,'ar'));
+  const chip=(on,l)=>`<span class="chip${on?' on':''}">${l}</span>`;
+  return`<details class="box comp" data-comp="${c.id}" ${opened.has(c.id)?'open':''}><summary><b>${esc(c.name_ar)}</b> ${chip(!c.archived,c.archived?L('مخفية','Hidden'):L('ظاهرة','Visible'))}${c.ended_at?chip(false,L('الموسم خلص','Season ended')):''}</summary>
+  ${owner()?`<button type="button" class="switch" role="switch" aria-checked="${!c.archived}" data-a="visible" data-v="${c.id}"><i></i>${L('ظاهرة للجمهور','Visible to the public')}</button>`:''}
+  <h2>${L('الفرق','Teams')} (${teams.filter(t=>!t.archived).length})</h2>
+  <div>${teams.map(t=>`<div class="row teamrow">${A.tlogo(t.id)}<a class="grow" href="#/admin/squads/${t.id}">${esc(t.name_ar)}${t.archived?` <span class="meta">${L('(محذوف، ماتشاته محفوظة)','(removed, matches kept)')}</span>`:''}</a>${t.archived?btn('restoreteam',t.id,L('رجّعه','Restore'),'ghost small'):btn('delteam',t.id,L('احذف','Delete'),'danger small')}</div>`).join('')||`<p class="empty">${L('مفيش فرق لسه','No teams yet')}</p>`}</div>
+  ${c.ended_at?'':`<form data-af="team"><input type="hidden" name="competition_id" value="${c.id}">${field(L('فريق جديد','New team'),'name_ar','','required maxlength="60"')}<button class="btn">${L('ضيف الفريق','Add team')}</button></form>`}
+  <h2>${L('الإعدادات','Settings')}</h2>
   <label>${L('اختيار المدير','Manager’s pick')}<select data-feature="${c.id}">${opt('','-',pick)}${ids.map(s=>opt(s.player_id,pn(s.player_id)+' - '+tname(s.team_id),pick)).join('')}</select></label>
   ${owner()?`<form data-af="comp" data-id="${c.id}">${field(L('الاسم','Name'),'name_ar',c.name_ar,'required')}${field(L('بالإنجليزي','English'),'name_en',c.name_en,'required dir="ltr"')}${field(L('الملعب','Venue'),'venue',c.venue||'')}
-  <label class="check"><input type="checkbox" name="archived" ${c.archived?'checked':''}> ${L('مؤرشفة (مخفية)','Archived')}</label><button class="btn ghost">${L('احفظ البطولة','Save')}</button> ${btn('delcomp',c.id,L('امسح','Delete'),'danger')}</form>
+  <button class="btn ghost">${L('احفظ البطولة','Save')}</button> ${btn('delcomp',c.id,L('امسح','Delete'),'danger')}</form>
   <form data-af="rules" data-id="${c.id}"><h2>${L('القواعد','Rules')} (${L('نسخة','version')} ${r.version||0})</h2><div class="two">
   ${num(L('أقل قايمة','Squad min'),'squad_min',r.squad_min)}${num(L('أقصى قايمة','Squad max'),'squad_max',r.squad_max)}${num(L('أقل سن','Min age'),'min_age',r.min_age)}${num(L('فئة تحت سن','Youth under'),'youth_under',r.youth_under)}
   ${num(L('أقصاهم بالقايمة','Youth in squad'),'youth_max_squad',r.youth_max_squad)}${num(L('أقصاهم أساسيين','Youth starters'),'youth_max_starters',r.youth_max_starters)}${num(L('نقط الفوز','Win points'),'points_win',r.points_win)}${num(L('نقط التعادل','Draw points'),'points_draw',r.points_draw)}
   ${num(L('إنذارات الإيقاف','Yellows per ban'),'yellows_per_ban',r.yellows_per_ban)}${num(L('ماتشات إيقاف الإنذارات','Yellow ban'),'yellow_ban_matches',r.yellow_ban_matches)}${num(L('ماتشات إيقاف الطرد','Red ban'),'red_ban_matches',r.red_ban_matches)}${num(L('قفل التشكيل (دقيقة)','Lock minutes'),'lineup_lock_minutes',r.lineup_lock_minutes)}
   ${num(L('الأساسيين','Starters'),'starters',r.starters)}${num(L('أقصى تغييرات','Max subs'),'max_subs',r.max_subs)}</div>
   ${field(L('ترتيب كسر التعادل','Tiebreakers'),'tiebreakers',(r.tiebreakers||[]).join(','),'dir="ltr"')}
-  <label class="check"><input type="checkbox" name="registration_open" ${r.registration_open?'checked':''}> ${L('التسجيل مفتوح','Registration open')}</label><button class="btn">${L('احفظ نسخة جديدة من القواعد','Save new rules version')}</button></form>`:`<p class="meta">${L('القواعد بيعدّلها المالك بس.','Only the owner edits rules.')}</p>`}</details>`}).join('')
+  <label class="check"><input type="checkbox" name="registration_open" ${r.registration_open?'checked':''}> ${L('التسجيل مفتوح','Registration open')}</label><button class="btn">${L('احفظ نسخة جديدة من القواعد','Save new rules version')}</button></form>`:`<p class="meta">${L('القواعد بيعدّلها المالك بس.','Only the owner edits rules.')}</p>`}${owner()?`<h2>${L('الموسم','Season')}</h2>
+  ${c.ended_at?btn('reopen',c.id,L('رجّع الموسم مفتوح','Reopen season')):btn('endseason',c.id,L('أنهي الموسم','End season'),'danger')}
+  <details><summary>${L('ابدأ موسم جديد','Start a new season')}</summary><form data-af="newseason" data-id="${c.id}">
+  <p class="meta">${L('بينهي الموسم ده ويفتح موسم جديد مخفي، تظهره لما تجهزه.','Ends this season and opens a new hidden one; show it when ready.')}</p>
+  ${field(L('اسم الموسم الجديد','New season name'),'name_ar',c.name_ar,'required')}${field(L('بالإنجليزي','English name'),'name_en',c.name_en,'required dir="ltr"')}
+  <label class="check"><input type="checkbox" name="teams" checked> ${L('انقل الفرق ولوجوهاتها','Copy teams and logos')}</label>
+  <label class="check"><input type="checkbox" name="squads" checked> ${L('انقل قوايم اللاعبين','Copy squads')}</label>
+  <button class="btn">${L('ابدأ الموسم الجديد','Start season')}</button></form></details>`:''}</details>`}).join('')
   +(owner()?`<form class="box" data-af="newcomp">${field(L('بطولة جديدة','New competition'),'name_ar','','required')}${field(L('بالإنجليزي','English name'),'name_en','','required dir="ltr"')}<button class="btn">${L('ضيف','Add')}</button></form>`:'');
 },
 standings(comp){
-  comp=comp||D().competitions.find(c=>compAdmin(c.id))?.id;
+  comp=comp||mainComp();
   if(!compAdmin(comp))return denied();
   const snap=D().standings_snapshots.find(s=>s.competition_id===comp&&s.active&&s.is_override);
-  const rows=snap?snap.rows:computeStandings(D().teams.filter(t=>t.competition_id===comp),D().matches.filter(m=>m.competition_id===comp),D().match_events,rules(comp));
+  const rows=snap?snap.rows:computeStandings(A.tableTeams(comp),D().matches.filter(m=>m.competition_id===comp),D().match_events,rules(comp));
   const cols={p:'ل',w:'ف',d:'ت',l:'ه',gf:'له',ga:'عليه',pts:'ن'};
   return head(L('الترتيب الرسمي','Official standings'))+`<label>${L('البطولة','Competition')}<select data-go="#/admin/standings/">${compOpts(comp,null,D().competitions.filter(c=>compAdmin(c.id)))}</select></label>
   <p class="meta">${snap?L('الظاهر للجمهور دلوقتي: الترتيب الرسمي ده.','Fans see this official table.'):L('الظاهر للجمهور دلوقتي: المحسوب تلقائي.','Fans see the computed table.')} ${L('رتّب الصفوف بخانة المركز.','Order rows with the position column.')}</p>
@@ -333,11 +362,21 @@ async review(v){
 async delnews(id){if(!confirm(L('تمسح الخبر؟','Delete this post?')))return false;await ok(sb.from('news').delete().eq('id',id));await A.reload();location.hash='#/admin/news'},
 async reg(v,el){
   const[status,id]=v.split('~'),r=el.closest('[data-load]').rows.find(x=>x.id===id);
-  if(status==='approved'&&!D().teams.some(t=>t.competition_id===r.competition_id&&norm(t.name_ar)===norm(r.team_name)))await ok(sb.from('teams').insert({competition_id:r.competition_id,name_ar:r.team_name}));
+  if(status==='approved'&&!D().teams.some(t=>t.competition_id===r.competition_id&&norm(t.name_ar)===norm(r.team_name)))await ok(sb.rpc('add_team',{p_comp:r.competition_id,p_name:r.team_name}));
   await ok(sb.from('registrations').update({status,reviewed_by:A.user.id}).eq('id',id));
 },
 async revoke(id){if(!confirm(L('تشيل الصلاحية؟','Remove this role?')))return false;await ok(sb.from('user_roles').delete().eq('id',id))},
 async delcomp(id){if(!confirm(L('تمسح البطولة؟ مينفعش لو فيها فرق، أرشفها بدل المسح.','Delete? Not possible if it has teams; archive instead.')))return false;await ok(sb.from('competitions').delete().eq('id',id))},
+async visible(id){const c=D().allComps.find(c=>c.id===id);await save('competitions',c,{archived:!c.archived})},
+async endseason(id){if(!confirm(L('تنهي الموسم؟ مش هتقدر تضيف ماتشات أو فرق جديدة فيه، والتسجيل هيتقفل. تقدر ترجعه بعدين.','End the season? No new matches or teams, and registration closes. You can reopen it.')))return false;await save('competitions',D().allComps.find(c=>c.id===id),{ended_at:new Date().toISOString()})},
+async reopen(id){await save('competitions',D().allComps.find(c=>c.id===id),{ended_at:null})},
+async delteam(id){
+  if(!confirm(L(`تحذف فريق «${tname(id)}»؟ لو ليه ماتشات، نتايجها هتفضل محفوظة. ولو ملوش، هيتمسح هو وقايمته.`,`Delete “${tname(id)}”? If it has matches, results are kept. If not, the team and its squad are erased.`)))return false;
+  await ok(sb.rpc('remove_team',{p_team:id}));
+  if(location.hash.startsWith('#/admin/squads'))location.hash='#/admin/squads';
+},
+async restoreteam(id){await ok(sb.from('teams').update({archived:false}).eq('id',id).select().single())},
+async dellogo(id){await save('teams',D().team.get(id),{logo_url:null})},
 async clearsnap(id){await ok(sb.from('standings_snapshots').update({active:false}).eq('id',id))}
 };
 const nul=v=>v===''||v==null?null:v;
@@ -354,13 +393,13 @@ async match(x,id){
   await save('matches',m,patch);
 },
 async brand(x){
-  // PNG keeps a transparent background; 256px is plenty for the header.
-  let img;try{img=await createImageBitmap(x.logo)}catch{throw new Stop(L('الملف ده مش صورة مقروءة.','This file is not a readable image.'))}
-  const k=Math.min(1,256/Math.max(img.width,img.height)),c=document.createElement('canvas');
-  c.width=Math.max(1,Math.round(img.width*k));c.height=Math.max(1,Math.round(img.height*k));c.getContext('2d').drawImage(img,0,0,c.width,c.height);
-  const blob=await new Promise(r=>c.toBlob(r,'image/png')),name=`brand/logo-${Date.now()}.png`;
-  await ok(sb.storage.from('media').upload(name,blob,{contentType:'image/png'}));
-  await ok(sb.from('site_settings').update({logo_url:sb.storage.from('media').getPublicUrl(name).data.publicUrl,updated_at:new Date().toISOString()}).eq('id',true).select().single());
+  const logo_url=await uploadLogo(x.logo,'brand/logo');
+  await ok(sb.from('site_settings').update({logo_url,updated_at:new Date().toISOString()}).eq('id',true).select().single());
+},
+async teamlogo(x,id){await save('teams',D().team.get(id),{logo_url:await uploadLogo(x.logo,`teams/${id}/logo`)})},
+async newseason(x,id){
+  const n=await ok(sb.rpc('new_season',{p_comp:id,p_name_ar:x.name_ar.trim(),p_name_en:x.name_en.trim(),p_teams:!!x.teams,p_squads:!!x.squads}));
+  opened.delete(id);opened.add(n);
 },
 async event(x,id){
   const m=D().matches.find(z=>z.id===id),side=x.type==='own_goal'?(x.team===m.home_team_id?m.away_team_id:m.home_team_id):x.team;
@@ -379,7 +418,7 @@ async event(x,id){
 },
 async team(x,id){
   if(id)await save('teams',D().team.get(id),{name_ar:x.name_ar.trim(),name_en:nul(x.name_en.trim())});
-  else{const t=await ok(sb.from('teams').insert({name_ar:x.name_ar.trim(),competition_id:x.competition_id}).select().single());await A.reload();location.hash='#/admin/squads/'+t.id}
+  else{const t=await ok(sb.rpc('add_team',{p_comp:x.competition_id,p_name:x.name_ar.trim()}));if(location.hash.startsWith('#/admin/squads')){await A.reload();location.hash='#/admin/squads/'+t}}
 },
 async addplayer(x,team){
   const r=rules(D().team.get(team).competition_id);
@@ -419,16 +458,16 @@ async role(x){
   if(['manager','player'].includes(x.role)&&!x.team)throw new Stop(L('اختار الفريق.','Pick the team.'));
   await ok(sb.rpc('admin_grant_role',{email:x.email,new_role:x.role,comp:x.role==='organizer'?x.comp:null,team:['manager','player'].includes(x.role)?x.team:null}));
 },
-async comp(x,id){await save('competitions',D().allComps.find(c=>c.id===id),{name_ar:x.name_ar,name_en:x.name_en,venue:nul(x.venue),archived:!!x.archived})},
+async comp(x,id){await save('competitions',D().allComps.find(c=>c.id===id),{name_ar:x.name_ar,name_en:x.name_en,venue:nul(x.venue)})},
 async newcomp(x){
-  const c=await ok(sb.from('competitions').insert({slug:'c-'+Date.now(),name_ar:x.name_ar,name_en:x.name_en,sort:D().competitions.length+1}).select().single());
-  await ok(sb.from('competition_rules').insert({competition_id:c.id,version:1,squad_min:7,squad_max:25,max_subs:7,tiebreakers:['gd','gf','h2h','fair_play'],created_by:A.user.id}));
+  const c=await ok(sb.from('competitions').insert({slug:'c-'+Date.now(),name_ar:x.name_ar,name_en:x.name_en,sort:D().competitions.length+1,archived:true}).select().single());
+  await ok(sb.from('competition_rules').insert({competition_id:c.id,version:1,squad_min:7,squad_max:25,max_subs:7,tiebreakers:['head_to_head','goal_difference','goals_for','fair_play'],created_by:A.user.id}));
 },
 async rules(x,id){
   const old=rules(id),row={competition_id:id,version:(old?.version||0)+1,created_by:A.user.id,registration_open:!!x.registration_open,
     tiebreakers:x.tiebreakers.split(',').map(s=>s.trim()).filter(Boolean)};
   for(const k of['squad_min','squad_max','min_age','youth_under','youth_max_squad','youth_max_starters','points_win','points_draw','yellows_per_ban','yellow_ban_matches','red_ban_matches','lineup_lock_minutes','max_subs','starters'])row[k]=num(x[k]);
-  const allowed=new Set((old?.tiebreakers||[]).concat(['gd','gf','h2h','fair_play']));
+  const allowed=new Set((old?.tiebreakers||[]).concat(['head_to_head','goal_difference','goals_for','fair_play']));
   if(row.tiebreakers.some(k=>!allowed.has(k)))throw new Stop(L('قيم كسر التعادل: ','Allowed tiebreakers: ')+[...allowed].join(', '));
   await ok(sb.from('competition_rules').insert(row));
 },
@@ -462,6 +501,7 @@ function fillPlayers(f,m){
   const team=f.elements.team.value,side=f.elements.type.value==='own_goal'?(team===m.home_team_id?m.away_team_id:m.home_team_id):team;
   f.elements.player.innerHTML=playerOpts(side);f.elements.assist.innerHTML=playerOpts(side);
 }
+document.addEventListener('toggle',e=>{const id=e.target.dataset?.comp;if(id)e.target.open?opened.add(id):opened.delete(id)},true);
 document.addEventListener('change',e=>{
   const el=e.target;
   if(el.dataset.pick){store.set(el.dataset.pick,el.value);A.render()}
