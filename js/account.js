@@ -16,7 +16,9 @@ const initials=n=>n.trim().split(/\s+/).slice(0,2).map(w=>[...w][0]||'').join(/[
 const photo=()=>{const m=App.user.user_metadata||{},u=m.avatar_url||m.picture||'';return /^https:\/\//i.test(u)?u:''};
 const face=()=>`<span class="avatar" aria-hidden="true">${App.esc(initials(displayName()))}</span>`;
 const picture=()=>photo()?`<img class="avatar" alt="" referrerpolicy="no-referrer" src="${App.esc(photo())}">`:face();
-const roleNames=()=>[...new Set(App.roles.map(r=>r.role))].map(r=>t('role_'+r)).join(t('sep'))||t('role_member');
+/* A team official is shown with the team: «إداري - <الفريق>». */
+const roleName=r=>{const team=r.role==='manager'&&App.D?.team?.get(r.team_id)?.name_ar;return t('role_'+r.role)+(team?' - '+team:'')};
+const roleNames=()=>[...new Set(App.roles.map(roleName))].join(t('sep'))||t('role_member');
 
 function paintButton(){
   const el=$('#acct');if(!el)return;

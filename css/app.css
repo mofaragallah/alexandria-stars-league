@@ -163,3 +163,4 @@ body.chat #back{font-size:22px}[dir=ltr] body.chat #back{transform:scaleX(-1)}
 .teamrow a{min-width:0;overflow-wrap:anywhere}
 .comp form{margin-top:8px}
 
+.tbl tr[aria-current] td{background:#c9a22726}

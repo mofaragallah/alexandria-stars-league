@@ -7,11 +7,41 @@ const D=()=>A.D;
 const POS=['حارس','دفاع','وسط','هجوم'];
 const TYPES=()=>({goal:L('هدف','Goal'),penalty:L('ضربة جزاء','Penalty'),own_goal:L('هدف عكسي','Own goal'),yellow:L('إنذار','Yellow'),red:L('طرد','Red')});
 const STATUS=()=>({draft:L('مسودة','Draft'),submitted:L('مستني المراجعة','Waiting review'),approved:L('معتمد','Approved'),rejected:L('مرفوض','Rejected')});
-const ROLE=()=>({owner:L('المالك','Owner'),organizer:L('منظم بطولة','Organizer'),manager:L('مدير فريق','Team manager'),player:L('لاعب','Player')});
+const ROLE=()=>({owner:L('المالك','Owner'),organizer:L('منظم بطولة','Organizer'),manager:L('إداري','Team official'),player:L('لاعب','Player')});
 const norm=s=>String(s||'').replace(/[\u064B-\u065F\u0640]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).toLowerCase().replace(/\s+/g,' ').trim();
 const owner=()=>A.roles.some(r=>r.role==='owner');
 const compAdmin=c=>owner()||A.roles.some(r=>r.role==='organizer'&&r.competition_id===c);
 const myTeams=()=>D().teams.filter(t=>compAdmin(t.competition_id)||A.roles.some(r=>r.role==='manager'&&r.team_id===t.id));
+/* The teams this user is official of, this season's first. */
+const officialTeams=()=>{const all=D().teams.filter(t=>A.roles.some(r=>r.role==='manager'&&r.team_id===t.id)),now=all.filter(t=>!t.archived&&!D().comp.get(t.competition_id)?.ended_at);return now.length?now:all};
+function teamBoard(t){
+  const c=D().comp.get(t.competition_id),r=rules(t.competition_id),sq=roster(t.id);
+  const games=D().matches.filter(m=>m.home_team_id===t.id||m.away_team_id===t.id);
+  const snap=D().standings_snapshots.find(s=>s.competition_id===t.competition_id&&s.active&&s.is_override);
+  const rows=snap?snap.rows:computeStandings(A.tableTeams(t.competition_id),D().matches.filter(m=>m.competition_id===t.competition_id),D().match_events,r);
+  const i=rows.findIndex(x=>x.team_id===t.id),me=rows[i]||{p:0,w:0,d:0,l:0,gf:0,ga:0,pts:0};
+  const day=m=>A.day(m)||'';
+  const done=games.filter(m=>m.status==='finished').sort((a,b)=>day(b).localeCompare(day(a))).slice(0,5);
+  const next=games.filter(m=>['live','scheduled','postponed'].includes(m.status)).sort((a,b)=>(day(a)||'9999').localeCompare(day(b)||'9999')).slice(0,5);
+  const line=(m,done)=>{const home=m.home_team_id===t.id,f=home?m.home_score:m.away_score,g=home?m.away_score:m.home_score,other=tname(home?m.away_team_id:m.home_team_id);
+    const res=!done||f==null?'':f>g?L('فوز','Won'):f<g?L('خسارة','Lost'):L('تعادل','Drew');
+    return`<a class="row" href="#/match/${m.id}"><span class="grow"><b>${esc(other)}</b><br><span class="meta">${esc(A.fmtDay(A.day(m)))}${res?'، '+res:''}</span></span><b dir="ltr">${done&&f!=null?`${f} - ${g}`:A.t('st_'+m.status)}</b></a>`};
+  const ids=new Set(games.map(m=>m.id)),stats=new Map(),add=(p,k)=>{if(!p)return;if(!stats.has(p))stats.set(p,{g:0,a:0,y:0,r:0});stats.get(p)[k]++};
+  for(const e of D().match_events)if(ids.has(e.match_id)&&e.team_id===t.id){
+    if(e.type==='goal'||e.type==='penalty'){add(e.player_id,'g');add(e.assist_player_id,'a')}
+    if(e.type==='yellow')add(e.player_id,'y');if(e.type==='red')add(e.player_id,'r')}
+  const players=[...stats].sort((a,b)=>b[1].g-a[1].g||b[1].a-a[1].a);
+  const from=Math.max(0,Math.min(i-2,rows.length-5));
+  const tile=(v,l)=>`<div class="box tile"><b dir="ltr">${v}</b><span>${l}</span></div>`;
+  return`<div class="box row">${A.tlogo(t.id)}<span class="grow"><b>${esc(t.name_ar)}</b><br><span class="meta">${esc(c?.name_ar||'')}</span></span><span class="tag">${L('إداري','Official')} - ${esc(t.name_ar)}</span></div>
+  <div class="tiles">${tile(i<0?'-':i+1,L('المركز','Position'))}${tile(me.pts,L('النقاط','Points'))}${tile(me.p,L('لعب','Played'))}${tile(me.w,L('فوز','Won'))}${tile(me.d,L('تعادل','Drawn'))}${tile(me.l,L('خسارة','Lost'))}${tile(`${me.gf}:${me.ga}`,L('له وعليه','Goals'))}${tile(sq.length,L('لاعبين','Players'))}</div>
+  <h2>${L('آخر النتايج','Latest results')}</h2><div class="box">${done.map(m=>line(m,true)).join('')||`<p class="empty">${L('لسه مفيش نتايج','No results yet')}</p>`}</div>
+  <h2>${L('الماتشات الجاية','Coming matches')}</h2><div class="box">${next.map(m=>line(m,false)).join('')||`<p class="empty">${L('مفيش ماتشات جاية','Nothing scheduled')}</p>`}</div>
+  <h2>${L('الترتيب','Table')}</h2><table class="tbl"><thead><tr><th>#</th><th class="name">${L('الفريق','Team')}</th><th>${L('لعب','P')}</th><th>${L('فرق','GD')}</th><th>${L('نقط','Pts')}</th></tr></thead><tbody>${rows.slice(from,from+5).map((x,n)=>{const own=x.team_id===t.id,v=own?'b':'span';return`<tr${own?' aria-current="true"':''}><td>${from+n+1}</td><td class="name"><${v}>${esc(tname(x.team_id))}</${v}></td><td>${x.p}</td><td dir="ltr">${x.gf-x.ga}</td><td><${v}>${x.pts}</${v}></td></tr>`}).join('')}</tbody></table>
+  <h2>${L('الهدافين وإحصائيات اللاعبين','Scorers and player stats')}</h2>${players.length?`<table class="tbl"><thead><tr><th class="name">${L('اللاعب','Player')}</th><th>${L('أهداف','Goals')}</th><th>${L('صناعة','Assists')}</th><th>${L('إنذار','Yellow')}</th><th>${L('طرد','Red')}</th></tr></thead><tbody>${players.map(([p,s])=>`<tr><td class="name">${esc(pn(p))}</td><td><b>${s.g}</b></td><td>${s.a}</td><td>${s.y}</td><td>${s.r}</td></tr>`).join('')}</tbody></table>`:`<p class="box empty">${L('لسه مفيش أهداف أو كروت','No goals or cards yet')}</p>`}
+  <h2>${L('الجهاز الفني','Coaching staff')}</h2><form class="box" data-af="teamstaff" data-id="${t.id}">${field(L('المدير الفني','Head coach'),'head',t.head_coach||'','maxlength="60"')}${field(L('المدرب المساعد','Assistant coach'),'assistant',t.assistant_coach||'','maxlength="60"')}<button class="btn">${L('احفظ','Save')}</button></form>
+  <h2>${L('القايمة','Squad')}</h2>`;
+}
 const staff=()=>A.roles.some(r=>r.role==='owner'||r.role==='organizer');
 const tname=id=>D().team.get(id)?.name_ar||'';
 const pn=id=>D().player.get(id)?.full_name||'';
@@ -163,13 +193,17 @@ match(id){
   <h2>${L('التشكيل','Lineups')}</h2><div class="box">${[m.home_team_id,m.away_team_id].map(t=>`<a class="row" href="#/admin/lineup/${m.id}~${t}"><span class="grow">${esc(tname(t))}</span><span class="meta">${STATUS()[D().lineups.find(l=>l.match_id===m.id&&l.team_id===t)?.status]||L('مفيش','None')}</span></a>`).join('')}</div>`+details;
 },
 squads(team){
-  const teams=myTeams(),t=teams.find(x=>x.id===team);
-  let h=head(L('القوايم والفرق','Squads & teams'))+`<label>${L('الفريق','Team')}<select data-go="#/admin/squads/">${teamOpts(teams,team,L('اختار فريق','Pick a team'))}</select></label>`;
+  const teams=myTeams(),mine=officialTeams();
+  // A team official lands straight on the team, with no picker when there is only one.
+  if(!team&&!staff()&&mine.length)team=mine[0].id;
+  const t=teams.find(x=>x.id===team),official=t&&mine.includes(t);
+  let h=head(L('القوايم والفرق','Squads & teams'))+(!staff()&&mine.length===1?'':`<label>${L('الفريق','Team')}<select data-go="#/admin/squads/">${teamOpts(teams,team,L('اختار فريق','Pick a team'))}</select></label>`);
   if(!t){
     const comps=D().competitions.filter(c=>compAdmin(c.id)&&!c.ended_at);
     return h+(comps.length?`<form class="box" data-af="team"><label>${L('فريق جديد','New team')}<input name="name_ar" required maxlength="60"></label><label>${L('البطولة','Competition')}<select name="competition_id">${compOpts(null,null,comps)}</select></label><button class="btn">${L('ضيف الفريق','Add team')}</button></form>`:'');
   }
   const r=rules(t.competition_id),sq=roster(t.id);
+  if(official)h+=teamBoard(t);
   if(compAdmin(t.competition_id))h+=`<form class="box" data-af="teamlogo" data-id="${t.id}">${t.logo_url?`<img class="logo-now" alt="${L('لوجو الفريق','Team logo')}" src="${esc(t.logo_url)}">`:`<p class="meta">${L('الفريق ملوش لوجو.','No logo yet.')}</p>`}
   <label>${L('لوجو الفريق (PNG أو JPG أو WebP)','Team logo (PNG, JPG or WebP)')}<input name="logo" type="file" accept="image/png,image/jpeg,image/webp" required></label>
   <button class="btn">${L('احفظ اللوجو','Save logo')}</button> ${t.logo_url?btn('dellogo',t.id,L('شيل اللوجو','Remove logo')):''}</form>`;
@@ -396,6 +430,7 @@ async brand(x){
   const logo_url=await uploadLogo(x.logo,'brand/logo');
   await ok(sb.from('site_settings').update({logo_url,updated_at:new Date().toISOString()}).eq('id',true).select().single());
 },
+async teamstaff(x,id){await ok(sb.rpc('set_team_staff',{p_team:id,p_head:x.head,p_assistant:x.assistant}))},
 async teamlogo(x,id){await save('teams',D().team.get(id),{logo_url:await uploadLogo(x.logo,`teams/${id}/logo`)})},
 async newseason(x,id){
   const n=await ok(sb.rpc('new_season',{p_comp:id,p_name_ar:x.name_ar.trim(),p_name_en:x.name_en.trim(),p_teams:!!x.teams,p_squads:!!x.squads}));
