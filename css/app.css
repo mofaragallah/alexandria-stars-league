@@ -98,8 +98,7 @@ body.chat #back{font-size:22px}[dir=ltr] body.chat #back{transform:scaleX(-1)}
 .msg.card{width:auto;max-width:100%;border-inline-start:4px solid var(--gold)}.msg.card p{margin:0 0 8px}
 #ask{position:fixed;bottom:0;inset-inline:0;display:flex;gap:8px;align-items:flex-end;max-width:720px;margin:auto;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:var(--card);border-top:1px solid var(--line)}
 #ask[hidden]{display:none}#ask textarea{flex:1;resize:none;max-height:120px}
-.iconbtn.asst{margin-inline-start:auto;color:var(--gold)}
-.iconbtn.asst{grid-auto-flow:column;gap:4px;font-size:13px;font-weight:700}
+.iconbtn.fav[aria-pressed=true]{color:var(--gold-ink)}.iconbtn.fav[aria-pressed=true] svg{fill:currentColor}
 .auth{max-width:420px;margin:0 auto 14px;padding:16px}
 .auth h2{margin-top:0}
 .auth form[hidden]{display:none}
@@ -132,7 +131,6 @@ body.chat #back{font-size:22px}[dir=ltr] body.chat #back{transform:scaleX(-1)}
 
 .acct{margin-inline-start:auto;display:flex}
 .acct .iconbtn{color:#fff}
-.asst~.acct{margin-inline-start:0}
 .avbtn{position:relative;width:44px;height:44px;padding:2px;border:0;border-radius:50%;background:none;flex:none}
 .avbtn .avatar{border:2px solid var(--gold);font-size:14px}
 .badge{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 5px;border-radius:999px;background:#b3261e;color:#fff;font-size:11px;font-weight:700;line-height:1}
@@ -161,3 +159,4 @@ body.chat #back{font-size:22px}[dir=ltr] body.chat #back{transform:scaleX(-1)}
 .switch[aria-checked=true] i::after{inset-inline-start:21px}
 .teamrow a{min-width:0;overflow-wrap:anywhere}
 .comp form{margin-top:8px}
+

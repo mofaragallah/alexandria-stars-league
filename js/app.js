@@ -7,7 +7,7 @@ const saved=store.get('sb-'+new URL(CONFIG.url).hostname.split('.')[0]+'-auth-to
 const sb=window.supabase.createClient(CONFIG.url,CONFIG.key);
 let header,lang=store.get('lang','ar'),user=null,profile=null,D=null,roles=[],preview=false,uid,needName=false;
 let favs=new Set((()=>{try{return JSON.parse(store.get('favs','[]'))}catch{return[]}})());
-const ui={tab:'all',day:null,filter:'all',comp:null,stat:'goals',cal:false,month:null};
+const ui={tab:'all',day:null,filter:'all',comp:null,stat:'goals',cal:false,month:null,name:null};
 const t=(k,...a)=>{const v=I18N[lang][k]??k;return typeof v==='function'?v(...a):v};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const url=u=>/^https:\/\//i.test(u||'')?esc(u):'';
@@ -178,8 +178,12 @@ register(){
   <button class="btn">${t('send')}</button></form>`;
 },
 settings(){
-  if(!user)return views.me();
-  return`<h2>${t('settings')}</h2><form class="box" data-form="profile"><label>${Auth.label()}<input name="display_name" required maxlength="60" value="${esc(profile?.display_name)}"></label><button class="btn">${t('save')}</button></form>`;
+  const theme=store.get('theme','system');
+  const name=user?`<h2>${Auth.label()}</h2><form class="box" data-form="profile"><label>${Auth.label()}<input name="display_name" required maxlength="60" autocomplete="name" value="${esc(ui.name??profile?.display_name)}"></label><button class="btn">${t('save')}</button></form>`
+    :`<p class="box meta">${t('nameSignedOut')} <a class="btn ghost small" href="#/me">${t('signin')}</a></p>`;
+  return`${name}
+  <h2>${t('lang')}</h2>${seg('lang',[['ar','العربية'],['en','English']],lang)}<h2>${t('theme')}</h2>${seg('theme',[['light',t('light')],['dark',t('dark')],['system',t('system')]],theme)}
+  <h2>${t('favTeams')}</h2>${favTeams()}`;
 },
 notifications(){return user?`<h2>${icon('bell')}${t('notifs')}</h2><div id="notifs">${Account.list()}</div>`:views.me()},
 help(){
@@ -187,12 +191,18 @@ help(){
   <a class="btn" href="${CONFIG.facebook}" target="_blank" rel="noopener">${icon('ext')}${t('fbPage')}</a> <a class="btn ghost" href="#/register">${icon('plus')}${t('register')}</a>`;
 },
 me(){
-  const theme=store.get('theme','system');
   return`${user?'':Auth.view()}
-  <h2>${t('lang')}</h2>${seg('lang',[['ar','العربية'],['en','English']],lang)}<h2>${t('theme')}</h2>${seg('theme',[['light',t('light')],['dark',t('dark')],['system',t('system')]],theme)}
-  <h2>${t('favs')}</h2><div class="box">${[...favs].filter(i=>D.comp.has(D.team.get(i)?.competition_id)).map(i=>`<a class="row" href="#/team/${i}">${esc(tname(i))}</a>`).join('')||`<p class="meta">${t('noFavs')}</p>`}</div>
+  <a class="box row" href="#/settings">${icon('gear')}<span class="grow"><b>${t('settings')}</b><br><span class="meta">${t('settingsHint')}</span></span>${icon('next','flip')}</a>
   <a class="btn ghost" href="#/register">${icon('plus')}${t('register')}</a>`;
 }};
+const favButton=(id,label)=>`<button class="iconbtn fav" data-act="fav" data-v="${id}" aria-pressed="${favs.has(id)}" aria-label="${esc(label)}">${icon('star')}</button>`;
+/* Every team of the running competitions, plus any saved favourite from an older one so it can still be removed. */
+function favTeams(){
+  const groups=D.competitions.map(c=>[cname(c),D.teams.filter(x=>x.competition_id===c.id)]);
+  const old=[...favs].map(i=>D.team.get(i)).filter(x=>x&&!D.comp.has(x.competition_id));
+  if(old.length)groups.push([t('favs'),old]);
+  return groups.filter(([,l])=>l.length).map(([title,l])=>`<div class="box"><div class="meta">${esc(title)}</div>${l.map(x=>`<div class="row"><a class="grow" href="#/team/${x.id}">${esc(tname(x.id))}</a>${favButton(x.id,`${t(favs.has(x.id)?'unfav':'fav')}: ${tname(x.id)}`)}</div>`).join('')}</div>`).join('')||empty('noData');
+}
 function leaders(comp,types){
   const ids=new Set(D.matches.filter(m=>m.competition_id===comp).map(m=>m.id)),n=new Map();
   for(const e of D.match_events){const p=types?(types.includes(e.type)&&e.player_id):e.assist_player_id;if(p&&ids.has(e.match_id))n.set(p,(n.get(p)||0)+1)}
@@ -215,7 +225,7 @@ function mark(){
 function render(){
   const[v,id]=route(),account=['settings','notifications','help'].includes(v),sub=account||['match','team','player','competition','register'].includes(v);
   document.documentElement.lang=lang;document.documentElement.dir=lang==='ar'?'rtl':'ltr';
-  const head=`<div class="bar">${sub?`<button class="iconbtn" data-act="back" aria-label="${t('back')}">${icon('back','flip')}</button>`:mark()}<h1>${t('brand')}<small>${t('sub')}</small></h1>${v==='admin'&&isStaff()?`<a class="iconbtn asst" href="assistant.html" aria-label="${t('assistant')}">${icon('user')}<span>${t('assistant')}</span></a>`:''}<div class="acct" id="acct"></div></div>`;
+  const head=`<div class="bar">${sub?`<button class="iconbtn" data-act="back" aria-label="${t('back')}">${icon('back','flip')}</button>`:mark()}<h1>${t('brand')}<small>${t('sub')}</small></h1><div class="acct" id="acct"></div></div>`;
   if(head!==header)$('#top').innerHTML=header=head;
   $('#nav').innerHTML=[['matches','cal'],['table','table'],['stats','chart'],['news','news'],['me','user'],...(isStaff()?[['admin','star']]:[])].map(([k,i])=>`<a href="#/${k}" ${(account?'me':v)===k?'aria-current="page"':''}>${icon(i)}${t(k)}</a>`).join('');
   $('#banner').innerHTML=preview?`<span>${t('previewing')}</span><button class="btn ghost" data-a="preview" data-v="0">${t('exit')}</button>`:'';
@@ -229,7 +239,7 @@ async function session(s){
   const id=s?.user?.id||null;
   if(id===uid)return;
   const first=uid===undefined;uid=id;
-  user=s?.user||null;profile=null;roles=[];preview=false;needName=false;
+  user=s?.user||null;profile=null;ui.name=null;roles=[];preview=false;needName=false;
   if(user){
     const r=await sb.from('user_roles').select('*').eq('user_id',user.id);roles=r.data||[];
     const[p,f]=await Promise.all([sb.from('profiles').select('*').eq('id',user.id).maybeSingle(),sb.from('favourites').select('team_id')]);
@@ -253,8 +263,11 @@ document.addEventListener('click',async e=>{
   if(act==='fav'){const on=!favs.has(v);on?favs.add(v):favs.delete(v);store.set('favs',JSON.stringify([...favs]));
     if(user)await(on?sb.from('favourites').insert({user_id:user.id,team_id:v}):sb.from('favourites').delete().eq('team_id',v))}
   if(act==='signout'){await sb.auth.signOut();return}
+  const held=document.activeElement===b;
   render();
+  if(held&&!b.isConnected)$(`#main [data-act="${act}"][data-v="${v}"]`)?.focus();
 });
+document.addEventListener('input',e=>{if(e.target.name==='display_name')ui.name=e.target.value});
 document.addEventListener('change',e=>{if(e.target.dataset.act==='comp'){ui.comp=e.target.value;render()}});
 document.addEventListener('submit',async e=>{
   e.preventDefault();
@@ -269,10 +282,10 @@ document.addEventListener('submit',async e=>{
       if(error)return toast(error.code==='23505'?'dup':'fail');
       f.reset();toast('sent');
     }
-    if(kind==='profile'){const{error}=await sb.from('profiles').upsert({id:user.id,display_name:x.display_name.trim()});if(!error)profile={...profile,display_name:x.display_name};Account.paint();toast(error?'fail':'saved')}
+    if(kind==='profile'){const{error}=await sb.from('profiles').upsert({id:user.id,display_name:x.display_name.trim()});if(!error){profile={...profile,display_name:x.display_name.trim()};ui.name=null}Account.paint();toast(error?'fail':'saved')}
   }finally{if(btn)btn.disabled=false}
 });
-addEventListener('hashchange',()=>{render();scrollTo(0,0)});
+addEventListener('hashchange',()=>{ui.name=null;render();scrollTo(0,0)});
 window.App={sb,esc,icon,store,card,day,fmtDay,say,render,t,
   named(n){profile={...profile,display_name:n};needName=false;render()},
   async aiParse(text,m){const{data,error}=await sb.functions.invoke('assistant',{body:{mode:'parse',text,match_id:m.id}});if(error||!data?.type)return null;return data},
