@@ -5,7 +5,7 @@ const store={get(k,d){try{return localStorage.getItem(k)??d}catch{return d}},set
 // Read before the client starts: it silently drops an unreadable or expired session.
 const saved=store.get('sb-'+new URL(CONFIG.url).hostname.split('.')[0]+'-auth-token','');
 const sb=window.supabase.createClient(CONFIG.url,CONFIG.key);
-let lang=store.get('lang','ar'),user=null,profile=null,D=null,roles=[],preview=false,uid,needName=false;
+let header,lang=store.get('lang','ar'),user=null,profile=null,D=null,roles=[],preview=false,uid,needName=false;
 let favs=new Set((()=>{try{return JSON.parse(store.get('favs','[]'))}catch{return[]}})());
 const ui={tab:'all',day:null,filter:'all',comp:null,stat:'goals',cal:false,month:null};
 const t=(k,...a)=>{const v=I18N[lang][k]??k;return typeof v==='function'?v(...a):v};
@@ -167,13 +167,20 @@ register(){
   <label>${t('notes')}<textarea name="notes" maxlength="500" rows="3"></textarea></label>
   <button class="btn">${t('send')}</button></form>`;
 },
+settings(){
+  if(!user)return views.me();
+  return`<h2>${t('settings')}</h2><form class="box" data-form="profile"><label>${Auth.label()}<input name="display_name" required maxlength="60" value="${esc(profile?.display_name)}"></label><button class="btn">${t('save')}</button></form>`;
+},
+notifications(){return user?`<h2>${icon('bell')}${t('notifs')}</h2><div id="notifs">${Account.list()}</div>`:views.me()},
+help(){
+  return`<h2>${t('help')}</h2><div class="box">${t('helpItems').map(x=>`<div class="row">${esc(x)}</div>`).join('')}</div>
+  <a class="btn" href="${CONFIG.facebook}" target="_blank" rel="noopener">${icon('ext')}${t('fbPage')}</a> <a class="btn ghost" href="#/register">${icon('plus')}${t('register')}</a>`;
+},
 me(){
   const theme=store.get('theme','system');
-  return`${user?`<form class="box" data-form="profile"><label>${Auth.label()}<input name="display_name" required maxlength="60" value="${esc(profile?.display_name)}"></label><button class="btn">${t('save')}</button> <button type="button" class="btn ghost" data-act="signout">${t('signout')}</button></form>`
-  :Auth.view()}
+  return`${user?'':Auth.view()}
   <h2>${t('lang')}</h2>${seg('lang',[['ar','العربية'],['en','English']],lang)}<h2>${t('theme')}</h2>${seg('theme',[['light',t('light')],['dark',t('dark')],['system',t('system')]],theme)}
   <h2>${t('favs')}</h2><div class="box">${[...favs].filter(i=>D.team.has(i)).map(i=>`<a class="row" href="#/team/${i}">${esc(tname(i))}</a>`).join('')||`<p class="meta">${t('noFavs')}</p>`}</div>
-  ${user?`<h2>${icon('bell')}${t('notifs')}</h2><div class="box" id="notifs"><p class="meta">${t('noNotifs')}</p></div>`:''}
   <a class="btn ghost" href="#/register">${icon('plus')}${t('register')}</a>`;
 }};
 function leaders(comp,types){
@@ -196,20 +203,18 @@ function mark(){
   return src?`<img class="logo" alt="" src="${src}">`:ball;
 }
 function render(){
-  const[v,id]=route(),sub=['match','team','player','competition','register'].includes(v);
+  const[v,id]=route(),account=['settings','notifications','help'].includes(v),sub=account||['match','team','player','competition','register'].includes(v);
   document.documentElement.lang=lang;document.documentElement.dir=lang==='ar'?'rtl':'ltr';
-  $('#top').innerHTML=`<div class="bar">${sub?`<button class="iconbtn" data-act="back" aria-label="${t('back')}">${icon('back','flip')}</button>`:mark()}<h1>${t('brand')}<small>${t('sub')}</small></h1>${v==='admin'&&isStaff()?`<a class="iconbtn asst" href="assistant.html" aria-label="${t('assistant')}">${icon('user')}<span>${t('assistant')}</span></a>`:''}</div>`;
-  $('#nav').innerHTML=[['matches','cal'],['table','table'],['stats','chart'],['news','news'],['me','user'],...(isStaff()?[['admin','star']]:[])].map(([k,i])=>`<a href="#/${k}" ${v===k?'aria-current="page"':''}>${icon(i)}${t(k)}</a>`).join('');
+  const head=`<div class="bar">${sub?`<button class="iconbtn" data-act="back" aria-label="${t('back')}">${icon('back','flip')}</button>`:mark()}<h1>${t('brand')}<small>${t('sub')}</small></h1>${v==='admin'&&isStaff()?`<a class="iconbtn asst" href="assistant.html" aria-label="${t('assistant')}">${icon('user')}<span>${t('assistant')}</span></a>`:''}<div class="acct" id="acct"></div></div>`;
+  if(head!==header)$('#top').innerHTML=header=head;
+  $('#nav').innerHTML=[['matches','cal'],['table','table'],['stats','chart'],['news','news'],['me','user'],...(isStaff()?[['admin','star']]:[])].map(([k,i])=>`<a href="#/${k}" ${(account?'me':v)===k?'aria-current="page"':''}>${icon(i)}${t(k)}</a>`).join('');
   $('#banner').innerHTML=preview?`<span>${t('previewing')}</span><button class="btn ghost" data-a="preview" data-v="0">${t('exit')}</button>`:'';
-  if(needName){$('#nav').innerHTML='';$('#main').innerHTML=Auth.nameView();return}
-  if(D){$('#main').innerHTML=views[v](id);if(v==='me'&&user)notifications();if(v==='admin'&&isStaff())App.admin.after()}
+  if(needName){$('#nav').innerHTML='';$('#main').innerHTML=Auth.nameView();Account.paint();return}
+  if(D){$('#main').innerHTML=views[v](id);if(v==='admin'&&isStaff())App.admin.after()}
+  Account.paint();
 }
 let tid;function toast(k){say(t(k))}
 function say(text){$('#toast').textContent=text;clearTimeout(tid);tid=setTimeout(()=>$('#toast').textContent='',5000)}
-async function notifications(){
-  const{data}=await sb.from('notifications').select('title,body,created_at').order('created_at',{ascending:false}).limit(30);
-  const el=$('#notifs');if(el&&data?.length)el.innerHTML=data.map(n=>`<div class="row"><span><b>${esc(n.title)}</b><br><span class="meta">${esc(n.body)}</span></span></div>`).join('');
-}
 async function session(s){
   const id=s?.user?.id||null;
   if(id===uid)return;
@@ -254,15 +259,15 @@ document.addEventListener('submit',async e=>{
       if(error)return toast(error.code==='23505'?'dup':'fail');
       f.reset();toast('sent');
     }
-    if(kind==='profile'){const{error}=await sb.from('profiles').upsert({id:user.id,display_name:x.display_name.trim()});if(!error)profile={...profile,display_name:x.display_name};toast(error?'fail':'saved')}
+    if(kind==='profile'){const{error}=await sb.from('profiles').upsert({id:user.id,display_name:x.display_name.trim()});if(!error)profile={...profile,display_name:x.display_name};Account.paint();toast(error?'fail':'saved')}
   }finally{if(btn)btn.disabled=false}
 });
 addEventListener('hashchange',()=>{render();scrollTo(0,0)});
 window.App={sb,esc,icon,store,card,day,fmtDay,say,render,t,
   named(n){profile={...profile,display_name:n};needName=false;render()},
   async aiParse(text,m){const{data,error}=await sb.functions.invoke('assistant',{body:{mode:'parse',text,match_id:m.id}});if(error||!data?.type)return null;return data},
-  today:()=>shift(0),reload:async()=>{await load()},
-  get D(){return D},get lang(){return lang},get user(){return user},get roles(){return roles},
+  today:()=>shift(0),reload:async()=>{await load();Account.refresh()},
+  get D(){return D},get lang(){return lang},get user(){return user},get roles(){return roles},get profile(){return profile},get needName(){return needName},
   get preview(){return preview},set preview(v){preview=v}};
 async function boot(){
   render();$('#main').innerHTML='<div class="box empty" aria-busy="true">…</div>';
