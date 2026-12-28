@@ -34,7 +34,7 @@ function paintMenu(){
   const n=unread(),item=(href,icon,label,extra='')=>`<a role="menuitem" tabindex="-1" href="${href}">${App.icon(icon)}<span class="grow">${label}</span>${extra}</a>`;
   const at=[...menu.querySelectorAll('[role=menuitem]')].indexOf(document.activeElement);
   if(put(menu,`<div class="who"><b>${App.esc(displayName())}</b><span class="meta" dir="ltr">${App.esc(App.user.email||'')}</span><span class="tag">${App.esc(roleNames())}</span></div>
-  <div role="menu" aria-label="${t('me')}">${item('#/notifications','bell',t('notifs'),badge(n))}${item('#/settings','user',t('settings'))}${item('#/help','news',t('help'))}<button type="button" role="menuitem" tabindex="-1" data-act="signout">${App.icon('back')}<span class="grow">${t('signout')}</span></button></div>`)&&at>=0)menu.querySelectorAll('[role=menuitem]')[at]?.focus();
+  <div role="menu" aria-label="${t('me')}">${item('#/notifications','bell',t('notifs'),badge(n))}${item('#/settings','gear',t('settings'))}${App.staff?item('assistant.html','chat',t('assistant')):''}${item('#/help','news',t('help'))}<button type="button" role="menuitem" tabindex="-1" data-act="signout">${App.icon('back')}<span class="grow">${t('signout')}</span></button></div>`)&&at>=0)menu.querySelectorAll('[role=menuitem]')[at]?.focus();
 }
 function list(){
   if(state==='loading')return`<div class="box empty" role="status">${t('loading')}</div>`;
