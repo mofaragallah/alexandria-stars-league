@@ -107,8 +107,9 @@ table(){
   const rows=snap?snap.rows:computeStandings(teams,ms,D.match_events,r);
   const before=computeStandings(teams,ms.filter(m=>!day(m)||day(m)<=shift(-7)),D.match_events,r);
   const old=before.some(x=>x.p)?new Map(before.map((x,i)=>[x.team_id,i])):null;
-  return`<label class="meta">${t('pick')}<select data-act="comp">${D.competitions.map(x=>`<option value="${x.id}" ${x.id===c.id?'selected':''}>${esc(cname(x))}</option>`).join('')}<option disabled>${t('soon')}</option></select></label>
-  <p class="meta">${t(snap?'official':'computed')}</p>
+  const comps=D.competitions.filter(x=>!/السن المفتوح/.test(x.name_ar||'')),one=comps.length===1;
+  return`<div class="compsw" role="group" aria-label="${t('pick')}">${comps.map(x=>`<button type="button" data-act="pickcomp" data-v="${x.id}" aria-pressed="${x.id===c.id}">${one?(lang==='ar'?'دوري النخبة':'Elite League'):esc(cname(x))}</button>`).join('')}<button type="button" disabled>${lang==='ar'?'السن المفتوح':'Open Age'} <small>${lang==='ar'?'قريباً':'Soon'}</small></button></div>
+  <p class="meta compnote">${t(snap?'official':'computed')}</p>
   <table class="tbl"><thead><tr><th>#</th><th class="name">${t('team')}</th>${['P','W','D','L','G','GD','Pts'].map(k=>`<th>${t(k)}</th>`).join('')}</tr></thead><tbody>
   ${rows.map((x,i)=>{const gd=x.gf-x.ga,mv=old&&x.p&&!snap?old.get(x.team_id)-i:0;return`<tr><td>${i+1}${mv?`<span class="${mv>0?'up':'down'}" title="${Math.abs(mv)}">${icon(mv>0?'up':'down')}</span>`:''}</td><td class="name"><a href="#/team/${x.team_id}">${tlogo(x.team_id)}${esc(tname(x.team_id))}</a></td><td>${x.p}</td><td>${x.w}</td><td>${x.d}</td><td>${x.l}</td><td dir="ltr">${x.gf}:${x.ga}</td><td dir="ltr">${gd>0?'+':''}${gd}</td><td><b>${x.pts}</b></td></tr>`}).join('')}
   </tbody></table><p class="meta">${t('legend')}</p>`;
@@ -259,6 +260,7 @@ document.addEventListener('click',async e=>{
   if(act==='cal')ui.cal=!ui.cal;if(act==='month')ui.month=v;
   if(act==='lang'){lang=v;store.set('lang',v);if(user)sb.from('profiles').update({language:v}).eq('id',user.id).then()}
   if(act==='theme'){store.set('theme',v);if(v==='system')delete document.documentElement.dataset.theme;else document.documentElement.dataset.theme=v;if(user)sb.from('profiles').update({theme:v}).eq('id',user.id).then()}
+  if(act==='pickcomp'){ui.comp=v;render();return}
   if(act==='gotable'){ui.comp=v;location.hash='#/table';return}
   if(act==='fav'){const on=!favs.has(v);on?favs.add(v):favs.delete(v);store.set('favs',JSON.stringify([...favs]));
     if(user)await(on?sb.from('favourites').insert({user_id:user.id,team_id:v}):sb.from('favourites').delete().eq('team_id',v))}
