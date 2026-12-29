@@ -164,3 +164,11 @@ body.chat #back{font-size:22px}[dir=ltr] body.chat #back{transform:scaleX(-1)}
 .comp form{margin-top:8px}
 
 .tbl tr[aria-current] td{background:#c9a22726}
+
+/* standings competition switcher */
+.compsw{display:flex;gap:2px;width:max-content;max-width:100%;margin:0 auto 6px;padding:3px;border:1px solid var(--line);border-radius:999px;background:var(--card)}
+.compsw button{min-height:36px;padding:0 16px;border:0;border-radius:999px;background:none;color:inherit;font:inherit;font-size:13.5px;font-weight:700;white-space:nowrap;cursor:pointer}
+.compsw button[aria-pressed=true]{background:var(--accent);color:var(--on-accent)}
+.compsw button:disabled{color:var(--mute);font-weight:600;cursor:default}
+.compsw small{font-size:10.5px;padding:0 6px;margin-inline-start:4px;border:1px solid var(--line);border-radius:99px}
+.compnote{text-align:center;margin:0 0 10px}
