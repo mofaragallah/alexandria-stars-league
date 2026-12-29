@@ -7,7 +7,7 @@ const saved=store.get('sb-'+new URL(CONFIG.url).hostname.split('.')[0]+'-auth-to
 const sb=window.supabase.createClient(CONFIG.url,CONFIG.key);
 let header,lang=store.get('lang','ar'),user=null,profile=null,D=null,roles=[],preview=false,uid,needName=false;
 let favs=new Set((()=>{try{return JSON.parse(store.get('favs','[]'))}catch{return[]}})());
-const ui={tab:'all',day:null,filter:'all',comp:null,stat:'goals',cal:false,month:null,name:null};
+const ui={tab:'all',day:'',filter:'upcoming',comp:null,stat:'goals',cal:false,month:null,name:null};
 const t=(k,...a)=>{const v=I18N[lang][k]??k;return typeof v==='function'?v(...a):v};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const url=u=>/^https:\/\//i.test(u||'')?esc(u):'';
@@ -80,25 +80,29 @@ function calendar(){
   return`<div class="cal"><header><button class="iconbtn" data-act="month" data-v="${key(-1)}" aria-label="-1">${icon('back','flip')}</button><span>${new Intl.DateTimeFormat(loc(),{month:'long',year:'numeric'}).format(base)}</span><button class="iconbtn" data-act="month" data-v="${key(1)}" aria-label="+1">${icon('next','flip')}</button></header><div class="grid">${cells}</div></div>`;
 }
 /* Matches page order: live, then the nearest coming match first, then past ones newest first. */
-function byTime(list){
-  const today=shift(0),when=m=>(day(m)||'')+(m.kickoff_at&&m.time_confirmed?new Date(m.kickoff_at).toTimeString().slice(0,5):'99:99');
-  const rank=m=>m.status==='live'?0:m.status==='scheduled'&&day(m)>=today?1:(m.status==='scheduled'&&!day(m))||m.status==='postponed'?2:m.status==='cancelled'?4:3;
-  const sorted=[...list].sort((a,b)=>rank(a)-rank(b)||(rank(a)<3?when(a).localeCompare(when(b)):when(b).localeCompare(when(a))));
-  const i=sorted.findIndex(m=>rank(m)>=3);
-  return sorted.map((m,n)=>(n===i&&i>0?`<h2 class="split">${lang==='ar'?'اللي فات':'Earlier'}</h2>`:'')+card(m)).join('');
+// Upcoming: live first, then by date, undated and postponed last. Results: newest first. A picked day shows everything on it.
+function byDate(list,results){
+  const when=m=>(day(m)||'')+(m.kickoff_at&&m.time_confirmed?new Date(m.kickoff_at).toTimeString().slice(0,5):'99:99');
+  const rank=m=>m.status==='live'?0:m.status==='postponed'||!day(m)?2:1;
+  const sorted=[...list].sort((a,b)=>rank(a)-rank(b)||(results?when(b).localeCompare(when(a)):when(a).localeCompare(when(b))));
+  const rel=d=>d===shift(0)?t('today'):d===shift(1)?t('tomorrow'):d===shift(-1)?t('yesterday'):'';
+  const title=m=>m.status==='live'?t('live'):m.status==='postponed'?(lang==='ar'?'مؤجلة':'Postponed'):[rel(day(m)),fmtDay(day(m))].filter(Boolean).join('، ');
+  let last;
+  return sorted.map(m=>{const h=title(m),head=h===last?'':`<h2 class="dayhead">${esc(h)}</h2>`;last=h;return head+card(m)}).join('');
 }
+const isResult=m=>!['live','scheduled','postponed'].includes(m.status)||(m.status==='scheduled'&&!!day(m)&&day(m)<shift(0));
 const views={
 matches(){
   let html='<div class="filters">'+seg('tab',[['all',t('all')],['favs',t('favs')],['comps',t('comps')]],ui.tab);
   if(ui.tab==='comps')return html+'</div>'+D.competitions.map(c=>`<a class="box row" href="#/competition/${c.id}"><span class="grow"><b>${esc(cname(c))}</b><br><span class="meta">${esc(c.venue||'')}</span></span>${icon('next','flip')}</a>`).join('')+`<div class="box row" aria-disabled="true"><span class="grow meta">${t('soon')}</span></div>`;
-  if(ui.day===null)ui.day=D.matches.some(m=>day(m)===shift(0))?shift(0):'';
-  html+=`<div class="seg">${[[shift(-1),t('yesterday')],[shift(0),t('today')],[shift(1),t('tomorrow')],['',t('allDays')]].map(([v,l])=>`<button data-act="day" data-v="${v}" aria-pressed="${v===ui.day}">${l}</button>`).join('')}<button data-act="cal" aria-expanded="${ui.cal}" aria-label="${t('pickDate')}">${icon('cal')}</button></div>`;
+  const ar=lang==='ar';
+  html+=seg('filter',[['upcoming',ar?'الجاية':'Upcoming'],['results',ar?'النتايج':'Results'],['live',t('live')]],ui.day?'':ui.filter);
+  html+=`<div class="daybar"><button class="chip" data-act="cal" aria-expanded="${ui.cal}">${icon('cal')} ${ui.day?esc(fmtDay(ui.day)):t('pickDate')}</button><button class="chip ${ui.day?'':'on'}" data-act="day" data-v="" aria-pressed="${!ui.day}">${t('allDays')}</button></div>`;
   if(ui.cal)html+=calendar();
-  if(ui.day)html+=`<div class="meta">${fmtDay(ui.day)}</div>`;
-  html+=seg('filter',[['all',t('all')],['live',t('live')],['finished',t('finished')],['upcoming',t('upcoming')]],ui.filter)+'</div>';
-  let l=D.matches.filter(m=>(!ui.day||day(m)===ui.day)&&(ui.filter==='all'||(ui.filter==='upcoming'?['scheduled','postponed'].includes(m.status):m.status===ui.filter)));
+  html+='</div>';
+  let l=D.matches.filter(m=>ui.day?day(m)===ui.day:ui.filter==='live'?m.status==='live':ui.filter==='results'?isResult(m):!isResult(m));
   if(ui.tab==='favs'){if(!favs.size)return html+empty('noFavs');l=l.filter(m=>favs.has(m.home_team_id)||favs.has(m.away_team_id))}
-  return html+(byTime(l)||empty('noMatches'));
+  return html+(byDate(l,!ui.day&&ui.filter==='results')||empty('noMatches'));
 },
 table(){
   const c=D.comp.get(ui.comp);if(!c)return empty('noData');
@@ -255,7 +259,7 @@ document.addEventListener('click',async e=>{
   const b=e.target.closest('[data-act]');if(!b||b.tagName==='SELECT')return;
   const{act,v}=b.dataset;
   if(act==='back'){history.length>1?history.back():location.hash='#/matches';return}
-  if(act==='tab')ui.tab=v;if(act==='filter')ui.filter=v;if(act==='stat')ui.stat=v;
+  if(act==='tab')ui.tab=v;if(act==='filter'){ui.filter=v;ui.day='';ui.cal=false}if(act==='stat')ui.stat=v;
   if(act==='day'){ui.day=v;ui.cal=false;ui.month=null}
   if(act==='cal')ui.cal=!ui.cal;if(act==='month')ui.month=v;
   if(act==='lang'){lang=v;store.set('lang',v);if(user)sb.from('profiles').update({language:v}).eq('id',user.id).then()}
