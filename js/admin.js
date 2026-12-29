@@ -145,7 +145,7 @@ home(){
   const tiles=[['matches','cal',L('الماتشات','Matches'),staff()],['squads','user',L('القوايم والفرق','Squads & teams'),true],['lineups','table',L('التشكيلات','Lineups'),true],
     ['news','news',L('الأخبار','News'),staff()],['regs','plus',L('طلبات التسجيل','Registrations'),staff()],['standings','chart',L('الترتيب الرسمي','Official table'),staff()],
     ['comps','star',L('البطولات والقواعد','Competitions'),staff()],['roles','user',L('الصلاحيات','Roles'),owner()],['broadcast','bell',L('إشعار عام','Broadcast'),owner()],['brand','star',L('لوجو الموقع','Site logo'),owner()]].filter(x=>x[3]);
-  return`<h2>${L('لوحة التحكم','Admin')}</h2><div class="tiles">${tiles.map(([k,i,l])=>`<a class="box tile" href="#/admin/${k}">${icon(i)}<span>${l}</span></a>`).join('')}</div>
+  return`<h2>${L('لوحة التحكم','Admin')}</h2><div class="tiles">${tiles.map(([k,i,l])=>`<a class="box tile" href="#/admin/${k}">${icon(i)}<span>${l}</span></a>`).join('')}<a class="box tile" href="assistant.html">${icon('chat')}<span>${L('المساعد الذكي','Smart assistant')}</span></a></div>
   ${waiting.length?`<h2>${L('تشكيلات مستنية المراجعة','Lineups to review')}</h2><div class="box">${waiting.map(l=>`<a class="row" href="#/admin/lineup/${l.match_id}~${l.team_id}"><span class="grow">${esc(tname(l.team_id))}</span>${icon('next','flip')}</a>`).join('')}</div>`:''}
   ${late.length?`<h2>${L('ماتشات فات ميعادها من غير نتيجة','Past matches with no result')}</h2><div class="box">${late.map(matchRow).join('')}</div>`:''}
   <div class="box">${btn('preview','1',L('شوف الموقع كزائر','Preview as guest'))}</div>`;
@@ -262,10 +262,7 @@ news(id){
 regs(){return head(L('طلبات التسجيل','Registrations'))+'<div data-load="regs" class="box">…</div>'},
 roles(){
   if(!owner())return denied();
-  return head(L('الصلاحيات','Roles'))+`<form class="box" data-af="role"><p class="meta">${L('لازم يكون عمل حساب وأكّد إيميله الأول.','The person must have a confirmed account first.')}</p>
-  ${field(L('الإيميل','Email'),'email','','type="email" dir="ltr" required')}<label>${L('الدور','Role')}<select name="role">${Object.entries(ROLE()).map(([k,v])=>opt(k,v,'manager')).join('')}</select></label>
-  <label>${L('البطولة (للمنظم)','Competition (organizer)')}<select name="comp">${compOpts(null,'-')}</select></label>
-  <label>${L('الفريق (للمدير أو اللاعب)','Team (manager or player)')}<select name="team">${teamOpts(D().teams,null,'-')}</select></label><button class="btn">${L('ادّي الصلاحية','Grant')}</button></form><div data-load="roles" class="box">…</div>`;
+  return head(L('الصلاحيات','Roles'))+`<label>${L('بحث بالاسم أو الإيميل','Search by name or email')}<input type="search" data-usearch autocomplete="off"></label><div data-load="roles" class="box">…</div>`;
 },
 comps(){
   const list=D().competitions.filter(c=>compAdmin(c.id));
@@ -329,8 +326,16 @@ async function after(){
   }
   const roles=document.querySelector('[data-load="roles"]');
   if(roles){
-    const{data,error}=await sb.rpc('admin_list_roles');
-    roles.innerHTML=error?esc(error.message):data.map(r=>`<div class="row"><span class="grow"><b dir="ltr">${esc(r.email)}</b><br><span class="meta">${ROLE()[r.role]} ${esc(D().comp.get(r.competition_id)?.name_ar||tname(r.team_id))}</span></span>${btn('revoke',r.id,L('شيل','Remove'),'danger small')}</div>`).join('');
+    const{data,error}=await sb.rpc('admin_list_users');
+    const roleName=r=>`${ROLE()[r.role]} ${esc(r.role==='organizer'?D().comp.get(r.competition_id)?.name_ar||'':r.team_id?tname(r.team_id):'')}`;
+    roles.innerHTML=error?esc(error.message):`<p class="meta">${data.length} ${L('حساب','accounts')}</p>`+data.map(u=>{
+      const cur=u.roles[0]||{},me=u.id===A.user.id;
+      return `<details data-user="${esc((u.name+' '+u.email).toLowerCase())}"><summary class="row"><span class="grow"><b>${esc(u.name||u.email)}</b><br><span class="meta" dir="ltr">${esc(u.email)}</span><br><span class="meta">${u.roles.map(roleName).join('، ')||L('عضو','Member')}${u.suspended?' · '+L('موقوف','Suspended'):''}</span></span></summary>
+      ${me?`<p class="meta">${L('ده حسابك، مينفعش تغيّر دوره أو توقفه.','This is your account; it cannot be changed here.')}</p>`:`<form data-af="userrole" data-id="${u.id}">
+      <label>${L('الدور','Role')}<select name="role">${opt('',L('عضو (من غير صلاحيات)','Member (no role)'),cur.role||'')}${Object.entries(ROLE()).map(([k,v])=>opt(k,v,cur.role)).join('')}</select></label>
+      <label>${L('الفريق (لإداري الفريق أو اللاعب)','Team (manager or player)')}<select name="team">${teamOpts(D().teams,cur.team_id,'-')}</select></label>
+      <label>${L('البطولة (للمنظم)','Competition (organizer)')}<select name="comp">${compOpts(cur.competition_id,'-')}</select></label>
+      <button class="btn">${L('احفظ الدور','Save role')}</button> ${btn('suspend',u.id+'|'+(u.suspended?0:1),u.suspended?L('فعّل الحساب','Activate'):L('إيقاف الحساب','Suspend'),u.suspended?'ghost':'danger')}</form>`}</details>`}).join('');
   }
   const form=document.querySelector('form[data-af="lineup"]');
   if(form){
@@ -399,7 +404,7 @@ async reg(v,el){
   if(status==='approved'&&!D().teams.some(t=>t.competition_id===r.competition_id&&norm(t.name_ar)===norm(r.team_name)))await ok(sb.rpc('add_team',{p_comp:r.competition_id,p_name:r.team_name}));
   await ok(sb.from('registrations').update({status,reviewed_by:A.user.id}).eq('id',id));
 },
-async revoke(id){if(!confirm(L('تشيل الصلاحية؟','Remove this role?')))return false;await ok(sb.from('user_roles').delete().eq('id',id))},
+async suspend(v){const[id,on]=v.split('|');if(on==='1'&&!confirm(L('توقف الحساب ده؟ هيخرج من الموقع ومش هيقدر يدخل.','Suspend this account?')))return false;await ok(sb.rpc('admin_set_suspended',{target:id,suspended:on==='1'}))},
 async delcomp(id){if(!confirm(L('تمسح البطولة؟ مينفعش لو فيها فرق، أرشفها بدل المسح.','Delete? Not possible if it has teams; archive instead.')))return false;await ok(sb.from('competitions').delete().eq('id',id))},
 async visible(id){const c=D().allComps.find(c=>c.id===id);await save('competitions',c,{archived:!c.archived})},
 async endseason(id){if(!confirm(L('تنهي الموسم؟ مش هتقدر تضيف ماتشات أو فرق جديدة فيه، والتسجيل هيتقفل. تقدر ترجعه بعدين.','End the season? No new matches or teams, and registration closes. You can reopen it.')))return false;await save('competitions',D().allComps.find(c=>c.id===id),{ended_at:new Date().toISOString()})},
@@ -488,10 +493,10 @@ async news(x,id){
   if(old)await save('news',old,patch);else await ok(sb.from('news').insert(patch));
   await A.reload();location.hash='#/admin/news';
 },
-async role(x){
+async userrole(x,id){
   if(x.role==='organizer'&&!x.comp)throw new Stop(L('اختار البطولة.','Pick the competition.'));
   if(['manager','player'].includes(x.role)&&!x.team)throw new Stop(L('اختار الفريق.','Pick the team.'));
-  await ok(sb.rpc('admin_grant_role',{email:x.email,new_role:x.role,comp:x.role==='organizer'?x.comp:null,team:['manager','player'].includes(x.role)?x.team:null}));
+  await ok(sb.rpc('admin_set_role',{target:id,new_role:x.role||null,comp:x.role==='organizer'?x.comp:null,team:['manager','player'].includes(x.role)?x.team:null}));
 },
 async comp(x,id){await save('competitions',D().allComps.find(c=>c.id===id),{name_ar:x.name_ar,name_en:x.name_en,venue:nul(x.venue)})},
 async newcomp(x){
@@ -537,6 +542,8 @@ function fillPlayers(f,m){
   f.elements.player.innerHTML=playerOpts(side);f.elements.assist.innerHTML=playerOpts(side);
 }
 document.addEventListener('toggle',e=>{const id=e.target.dataset?.comp;if(id)e.target.open?opened.add(id):opened.delete(id)},true);
+document.addEventListener('input',e=>{if(!e.target.matches('[data-usearch]'))return;
+  const q=e.target.value.trim().toLowerCase();document.querySelectorAll('[data-user]').forEach(d=>d.hidden=!d.dataset.user.includes(q))});
 document.addEventListener('change',e=>{
   const el=e.target;
   if(el.dataset.pick){store.set(el.dataset.pick,el.value);A.render()}
