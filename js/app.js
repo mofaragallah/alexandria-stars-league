@@ -7,7 +7,7 @@ const saved=store.get('sb-'+new URL(CONFIG.url).hostname.split('.')[0]+'-auth-to
 const sb=window.supabase.createClient(CONFIG.url,CONFIG.key);
 let header,lang=store.get('lang','ar'),user=null,profile=null,D=null,roles=[],preview=false,uid,needName=false;
 let favs=new Set((()=>{try{return JSON.parse(store.get('favs','[]'))}catch{return[]}})());
-const ui={tab:'all',day:'',filter:'upcoming',comp:null,stat:'goals',cal:false,month:null,name:null};
+const ui={favOnly:false,day:'',filter:'upcoming',comp:null,stat:'goals',cal:false,month:null,name:null};
 const t=(k,...a)=>{const v=I18N[lang][k]??k;return typeof v==='function'?v(...a):v};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const url=u=>/^https:\/\//i.test(u||'')?esc(u):'';
@@ -72,7 +72,7 @@ const empty=k=>`<div class="box empty">${t(k)}</div>`;
 const seg=(act,items,cur)=>`<div class="seg">${items.map(([v,l])=>`<button data-act="${act}" data-v="${v}" aria-pressed="${v===cur}">${l}</button>`).join('')}</div>`;
 
 function calendar(){
-  const days=new Set(D.matches.map(day).filter(Boolean));
+  const days=new Set(D.matches.filter(m=>m.competition_id===ui.comp).map(day).filter(Boolean));
   const base=new Date((ui.month||(ui.day||shift(0)).slice(0,7))+'-01T12:00');
   const y=base.getFullYear(),mo=base.getMonth(),key=n=>iso(new Date(y,mo+n,1)).slice(0,7);
   let cells='<span></span>'.repeat((new Date(y,mo,1).getDay()+1)%7);
@@ -105,15 +105,16 @@ function applySkin(k){
 applySkin(curSkin());
 const views={
 matches(){
-  let html='<div class="filters">'+seg('tab',[['all',t('all')],['favs',t('favs')],['comps',t('comps')]],ui.tab);
-  if(ui.tab==='comps')return html+'</div>'+D.competitions.map(c=>`<a class="box row" href="#/competition/${c.id}"><span class="grow"><b>${esc(cname(c))}</b><br><span class="meta">${esc(c.venue||'')}</span></span>${icon('next','flip')}</a>`).join('')+`<div class="box row" aria-disabled="true"><span class="grow meta">${t('soon')}</span></div>`;
+  // same competition buttons as the statistics page
+  const c=D.comp.get(ui.comp);if(!c)return empty('noData');
+  let html='<div class="filters">'+compSwitch(c);
   const ar=lang==='ar';
   html+=seg('filter',[['upcoming',ar?'الجاية':'Upcoming'],['results',ar?'النتايج':'Results'],['live',t('live')]],ui.day?'':ui.filter);
-  html+=`<div class="daybar"><button class="chip" data-act="cal" aria-expanded="${ui.cal}">${icon('cal')} ${ui.day?esc(fmtDay(ui.day)):t('pickDate')}</button><button class="chip ${ui.day?'':'on'}" data-act="day" data-v="" aria-pressed="${!ui.day}">${t('allDays')}</button></div>`;
+  html+=`<div class="daybar"><button class="chip" data-act="cal" aria-expanded="${ui.cal}">${icon('cal')} ${ui.day?esc(fmtDay(ui.day)):t('pickDate')}</button><button class="chip ${ui.day?'':'on'}" data-act="day" data-v="" aria-pressed="${!ui.day}">${t('allDays')}</button><button class="chip ${ui.favOnly?'on':''}" data-act="favonly" aria-pressed="${ui.favOnly}">★ ${t('favs')}</button></div>`;
   if(ui.cal)html+=calendar();
   html+='</div>';
-  let l=D.matches.filter(m=>ui.day?day(m)===ui.day:ui.filter==='live'?m.status==='live':ui.filter==='results'?isResult(m):!isResult(m));
-  if(ui.tab==='favs'){if(!favs.size)return html+empty('noFavs');l=l.filter(m=>favs.has(m.home_team_id)||favs.has(m.away_team_id))}
+  let l=D.matches.filter(m=>m.competition_id===c.id).filter(m=>ui.day?day(m)===ui.day:ui.filter==='live'?m.status==='live':ui.filter==='results'?isResult(m):!isResult(m));
+  if(ui.favOnly){if(!favs.size)return html+empty('noFavs');l=l.filter(m=>favs.has(m.home_team_id)||favs.has(m.away_team_id))}
   return html+(byDate(l,!ui.day&&ui.filter==='results')||empty('noMatches'));
 },
 table(){
@@ -126,10 +127,10 @@ table(){
   const rows=official?snap.rows:computeStandings(teams,counted,D.match_events,r);
   const before=computeStandings(teams,ms.filter(m=>!day(m)||day(m)<=shift(-7)),D.match_events,r);
   const old=before.some(x=>x.p)?new Map(before.map((x,i)=>[x.team_id,i])):null;
-  return`<p class="meta compnote">${esc(cname(c))}<br>${live.length?`<b class="livenote">${lang==='ar'?'ترتيب لايف مؤقت، وبيتغير مع نتيجة الماتشات اللي شغالة':'Provisional live table, changing with the matches in play'}</b>`:t(official?'official':'computed')}</p>
+  return`<p class="meta compnote">${esc(cname(c))}<br>${live.length?`<b class="livenote">${lang==='ar'?'ترتيب لايف مؤقت، وبيتغير مع نتيجة الماتشات اللي شغالة':'Provisional live table, changing with the matches in play'}</b>`:official?t('official'):''}</p>
   <table class="tbl"><thead><tr><th>#</th><th class="name">${t('team')}</th>${['P','W','D','L','G','GD','Pts'].map(k=>`<th>${t(k)}</th>`).join('')}</tr></thead><tbody>
   ${rows.map((x,i)=>{const gd=x.gf-x.ga,mv=old&&x.p&&!official?old.get(x.team_id)-i:0;return`<tr${playing.has(x.team_id)?' class="inplay"':''}><td>${i+1}${mv?`<span class="${mv>0?'up':'down'}" title="${Math.abs(mv)}">${icon(mv>0?'up':'down')}</span>`:''}</td><td class="name"><a href="#/team/${x.team_id}">${tlogo(x.team_id)}${esc(tname(x.team_id))}</a>${playing.has(x.team_id)?`<span class="livemark">${t('live')}</span>`:''}</td><td>${x.p}</td><td>${x.w}</td><td>${x.d}</td><td>${x.l}</td><td dir="ltr">${x.gf}:${x.ga}</td><td dir="ltr">${gd>0?'+':''}${gd}</td><td><b>${x.pts}</b></td></tr>`}).join('')}
-  </tbody></table><p class="meta">${t('legend')}</p>`;
+  </tbody></table><p class="meta">${t('legend')}</p><p><a class="btn ghost small" href="#/competition/${c.id}">${t('rules')}</a></p>`;
 },
 stats(){
   const type={goals:['goal','penalty'],assists:null,yellows:['yellow'],reds:['red']}[ui.stat];
@@ -273,7 +274,7 @@ document.addEventListener('click',async e=>{
   const b=e.target.closest('[data-act]');if(!b||b.tagName==='SELECT')return;
   const{act,v}=b.dataset;
   if(act==='back'){history.length>1?history.back():location.hash='#/matches';return}
-  if(act==='tab')ui.tab=v;if(act==='filter'){ui.filter=v;ui.day='';ui.cal=false}if(act==='stat')ui.stat=v;
+  if(act==='favonly')ui.favOnly=!ui.favOnly;if(act==='filter'){ui.filter=v;ui.day='';ui.cal=false}if(act==='stat')ui.stat=v;
   if(act==='day'){ui.day=v;ui.cal=false;ui.month=null}
   if(act==='cal')ui.cal=!ui.cal;if(act==='month')ui.month=v;
   if(act==='lang'){lang=v;store.set('lang',v);if(user)sb.from('profiles').update({language:v}).eq('id',user.id).then()}
