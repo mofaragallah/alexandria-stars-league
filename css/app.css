@@ -180,3 +180,11 @@ body.chat #back{font-size:22px}[dir=ltr] body.chat #back{transform:scaleX(-1)}
 .daybar svg.i{width:17px;height:17px}
 .dayhead{font-size:13px;color:var(--accent);margin:12px 4px 6px}
 .social svg.brand{width:20px;height:20px;flex:none}
+
+/* standings while a match is on */
+.livenote{color:var(--red)}
+.tbl tr.inplay td{background:#b3261e14}
+.livemark{display:inline-flex;align-items:center;gap:3px;margin-inline-start:4px;font-size:10px;font-weight:700;color:var(--red);white-space:nowrap}
+.livemark::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--red);animation:livepulse 1.4s ease-in-out infinite}
+@keyframes livepulse{50%{opacity:.25}}
+@media (prefers-reduced-motion:reduce){.livemark::before{animation:none}}

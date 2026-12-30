@@ -91,6 +91,10 @@ function byDate(list,results){
   return sorted.map(m=>{const h=title(m),head=h===last?'':`<h2 class="dayhead">${esc(h)}</h2>`;last=h;return head+card(m)}).join('');
 }
 const isResult=m=>!['live','scheduled','postponed'].includes(m.status)||(m.status==='scheduled'&&!!day(m)&&day(m)<shift(0));
+function compSwitch(c){
+  const comps=D.competitions.filter(x=>!/السن المفتوح/.test(x.name_ar||'')),one=comps.length===1;
+  return`<div class="compsw" role="group" aria-label="${t('pick')}">${comps.map(x=>`<button type="button" data-act="pickcomp" data-v="${x.id}" aria-pressed="${x.id===c.id}">${one?(lang==='ar'?'دوري النخبة':'Elite League'):esc(cname(x))}</button>`).join('')}<button type="button" disabled>${lang==='ar'?'السن المفتوح':'Open Age'} <small>${lang==='ar'?'قريباً':'Soon'}</small></button></div>`;
+}
 const views={
 matches(){
   let html='<div class="filters">'+seg('tab',[['all',t('all')],['favs',t('favs')],['comps',t('comps')]],ui.tab);
@@ -108,19 +112,21 @@ table(){
   const c=D.comp.get(ui.comp);if(!c)return empty('noData');
   const r=rules(c.id),teams=tableTeams(c.id),ms=D.matches.filter(m=>m.competition_id===c.id);
   const snap=D.standings_snapshots.find(s=>s.competition_id===c.id&&s.active&&s.is_override);
-  const rows=snap?snap.rows:computeStandings(teams,ms,D.match_events,r);
+  // A live match counts as if it ended on its current score; while one is on, it also replaces a manual table.
+  const live=ms.filter(m=>m.status==='live'),playing=new Set(live.flatMap(m=>[m.home_team_id,m.away_team_id])),official=snap&&!live.length;
+  const counted=ms.map(m=>m.status==='live'?{...m,status:'finished',home_score:m.home_score??0,away_score:m.away_score??0}:m);
+  const rows=official?snap.rows:computeStandings(teams,counted,D.match_events,r);
   const before=computeStandings(teams,ms.filter(m=>!day(m)||day(m)<=shift(-7)),D.match_events,r);
   const old=before.some(x=>x.p)?new Map(before.map((x,i)=>[x.team_id,i])):null;
-  const comps=D.competitions.filter(x=>!/السن المفتوح/.test(x.name_ar||'')),one=comps.length===1;
-  return`<div class="compsw" role="group" aria-label="${t('pick')}">${comps.map(x=>`<button type="button" data-act="pickcomp" data-v="${x.id}" aria-pressed="${x.id===c.id}">${one?(lang==='ar'?'دوري النخبة':'Elite League'):esc(cname(x))}</button>`).join('')}<button type="button" disabled>${lang==='ar'?'السن المفتوح':'Open Age'} <small>${lang==='ar'?'قريباً':'Soon'}</small></button></div>
-  <p class="meta compnote">${t(snap?'official':'computed')}</p>
+  return`<p class="meta compnote">${esc(cname(c))}<br>${live.length?`<b class="livenote">${lang==='ar'?'ترتيب لايف مؤقت، وبيتغير مع نتيجة الماتشات اللي شغالة':'Provisional live table, changing with the matches in play'}</b>`:t(official?'official':'computed')}</p>
   <table class="tbl"><thead><tr><th>#</th><th class="name">${t('team')}</th>${['P','W','D','L','G','GD','Pts'].map(k=>`<th>${t(k)}</th>`).join('')}</tr></thead><tbody>
-  ${rows.map((x,i)=>{const gd=x.gf-x.ga,mv=old&&x.p&&!snap?old.get(x.team_id)-i:0;return`<tr><td>${i+1}${mv?`<span class="${mv>0?'up':'down'}" title="${Math.abs(mv)}">${icon(mv>0?'up':'down')}</span>`:''}</td><td class="name"><a href="#/team/${x.team_id}">${tlogo(x.team_id)}${esc(tname(x.team_id))}</a></td><td>${x.p}</td><td>${x.w}</td><td>${x.d}</td><td>${x.l}</td><td dir="ltr">${x.gf}:${x.ga}</td><td dir="ltr">${gd>0?'+':''}${gd}</td><td><b>${x.pts}</b></td></tr>`}).join('')}
+  ${rows.map((x,i)=>{const gd=x.gf-x.ga,mv=old&&x.p&&!official?old.get(x.team_id)-i:0;return`<tr${playing.has(x.team_id)?' class="inplay"':''}><td>${i+1}${mv?`<span class="${mv>0?'up':'down'}" title="${Math.abs(mv)}">${icon(mv>0?'up':'down')}</span>`:''}</td><td class="name"><a href="#/team/${x.team_id}">${tlogo(x.team_id)}${esc(tname(x.team_id))}</a>${playing.has(x.team_id)?`<span class="livemark">${t('live')}</span>`:''}</td><td>${x.p}</td><td>${x.w}</td><td>${x.d}</td><td>${x.l}</td><td dir="ltr">${x.gf}:${x.ga}</td><td dir="ltr">${gd>0?'+':''}${gd}</td><td><b>${x.pts}</b></td></tr>`}).join('')}
   </tbody></table><p class="meta">${t('legend')}</p>`;
 },
 stats(){
   const type={goals:['goal','penalty'],assists:null,yellows:['yellow'],reds:['red']}[ui.stat];
-  return`<label class="meta">${t('pick')}<select data-act="comp">${D.competitions.map(x=>`<option value="${x.id}" ${x.id===ui.comp?'selected':''}>${esc(cname(x))}</option>`).join('')}<option disabled>${t('soon')}</option></select></label>`
+  const c=D.comp.get(ui.comp);if(!c)return empty('noData');
+  return compSwitch(c)
   +seg('stat',['goals','assists','yellows','reds'].map(k=>[k,t(k)]),ui.stat)+leaderList(leaders(ui.comp,type));
 },
 competition(id){
@@ -305,5 +311,5 @@ async function boot(){
 }
 document.addEventListener('DOMContentLoaded',boot);
 // Refresh while a match is live, without interrupting typing.
-setInterval(async()=>{if(!D||document.hidden||location.hash.startsWith('#/admin')||!D.matches.some(m=>m.status==='live')||document.activeElement?.matches('input,textarea,select'))return;try{await load();render()}catch{}},30000);
+setInterval(async()=>{if(!D||document.hidden||location.hash.startsWith('#/admin')||!(D.matches.some(m=>m.status==='live')||location.hash.startsWith('#/table'))||document.activeElement?.matches('input,textarea,select'))return;try{await load();render()}catch{}},30000);
 })();
