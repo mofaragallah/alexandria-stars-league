@@ -1,0 +1,18 @@
+/* Match night: stadium under floodlights. Replaces the default skin; nile, royal and sunset are untouched. */
+@font-face{font-family:Changa;font-weight:700;font-display:swap;src:url(../fonts/changa-arabic-700-normal.woff2) format('woff2');unicode-range:U+0600-06FF,U+200C-200F}
+@font-face{font-family:Changa;font-weight:700;font-display:swap;src:url(../fonts/changa-latin-700-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+2000-206F}
+svg.i{fill:currentColor;stroke:none}
+.iconbtn.fav[aria-pressed=true] svg [opacity]{opacity:1}
+:root:not([data-skin]){--navy:#0a1020;--pitch:#b6ff2e;--gold:#22d3ee;--gold-ink:#22d3ee;--bg:#05070d;--card:#0d1322;--ink:#fff;--mute:#9aa8c0;--line:#1e2941;--accent:#b6ff2e;--on-accent:#05070d;--red:#ff6b6b;color-scheme:dark}
+:root:not([data-skin]) .tlogo{background:#27272a}
+:root:not([data-skin]) .card-y{background:#facc15}
+:root:not([data-skin]) :is(h1,h2,.score,.dayhead,.tbl td b,.row b){font-family:Changa,Cairo,sans-serif;font-weight:700}
+:root:not([data-skin]) #top{background:var(--bg);border-bottom:1px solid var(--line);isolation:isolate}
+:root:not([data-skin]) #top::before,:root:not([data-skin]) #top::after{content:"";position:absolute;z-index:0;top:-20px;width:70%;height:260%;border:0;border-radius:0;box-shadow:none;pointer-events:none;transform-origin:50% 0;clip-path:polygon(46% 0,54% 0,100% 100%,0 100%)}
+:root:not([data-skin]) #top::before{inset-inline:-20% auto;background:linear-gradient(#ffffff55,transparent 55%);animation:sweep 7s ease-in-out infinite alternate}
+:root:not([data-skin]) #top::after{inset-inline:auto -20%;background:linear-gradient(#22d3ee66,transparent 55%);animation:sweep 9s ease-in-out -4s infinite alternate-reverse}
+@keyframes sweep{from{transform:rotate(-24deg)}to{transform:rotate(24deg)}}
+:root:not([data-skin]) .score{font-size:32px;gap:6px;align-items:center}
+:root:not([data-skin]) .score span:not([aria-hidden]){min-width:38px;padding:0 4px;border-radius:6px;color:var(--accent);background:linear-gradient(#141c30 49%,#05070d 49%,#05070d 51%,#101728 51%);border:1px solid var(--line)}
+:root:not([data-skin]) .match:has(.status.live){border-color:var(--accent);animation:livecard 1.8s ease-out infinite}
+@keyframes livecard{from{box-shadow:0 0 0 0 #b6ff2e80}to{box-shadow:0 0 0 10px #b6ff2e00}}
