@@ -243,14 +243,14 @@ function mark(){
   return src?`<img class="logo" alt="" src="${src}">`:ball;
 }
 function render(){
-  const[v,id]=route(),account=['settings','notifications','help'].includes(v),sub=account||['match','team','player','competition','register'].includes(v);
+  const[v,id]=route(),account=['settings','notifications','help'].includes(v),sub=account||['match','team','player','competition','register','rsvp-team'].includes(v);
   document.documentElement.lang=lang;document.documentElement.dir=lang==='ar'?'rtl':'ltr';
   const head=`<div class="bar">${sub?`<button class="iconbtn" data-act="back" aria-label="${t('back')}">${icon('back','flip')}</button>`:mark()}<h1>${t('brand')}<small>${t('sub')}</small></h1><div class="acct" id="acct"></div></div>`;
   if(head!==header)$('#top').innerHTML=header=head;
   $('#nav').innerHTML=[['matches','cal'],['table','table'],['stats','chart'],['news','news'],['me','user'],...(isStaff()?[['admin','star']]:[])].map(([k,i])=>`<a href="#/${k}" ${(account?'me':v)===k?'aria-current="page"':''}>${icon(i)}${t(k)}</a>`).join('');
   $('#banner').innerHTML=preview?`<span>${t('previewing')}</span><button class="btn ghost" data-a="preview" data-v="0">${t('exit')}</button>`:'';
   if(needName){$('#nav').innerHTML='';$('#main').innerHTML=Auth.nameView();Account.paint();return}
-  if(D){scope(v==='admin'&&isStaff());$('#main').innerHTML=views[v](id);if(v==='admin'&&isStaff())App.admin.after()}
+  if(D){scope(v==='admin'&&isStaff());$('#main').innerHTML=views[v](id);if(v==='admin'&&isStaff())App.admin.after();window.RSVP?.after(v,id)}
   Account.paint();
 }
 let tid;function toast(k){say(t(k),k==='saved'?1500:undefined)}
@@ -312,7 +312,7 @@ window.App={sb,esc,icon,store,card,day,fmtDay,say,render,t,
   named(n){profile={...profile,display_name:n};needName=false;render()},
   async aiParse(text,m){const{data,error}=await sb.functions.invoke('assistant',{body:{mode:'parse',text,match_id:m.id}});if(error||!data?.type)return null;return data},
   today:()=>shift(0),tableTeams,tlogo,reload:async()=>{await load();Account.refresh()},
-  get D(){return D},get lang(){return lang},get user(){return user},get roles(){return roles},get profile(){return profile},get needName(){return needName},
+  views,get D(){return D},get lang(){return lang},get user(){return user},get roles(){return roles},get profile(){return profile},get needName(){return needName},
   get preview(){return preview},set preview(v){preview=v}};
 async function boot(){
   render();$('#main').innerHTML='<div class="box empty" aria-busy="true">…</div>';
