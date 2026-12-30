@@ -95,6 +95,14 @@ function compSwitch(c){
   const comps=D.competitions.filter(x=>!/السن المفتوح/.test(x.name_ar||'')),one=comps.length===1;
   return`<div class="compsw" role="group" aria-label="${t('pick')}">${comps.map(x=>`<button type="button" data-act="pickcomp" data-v="${x.id}" aria-pressed="${x.id===c.id}">${one?(lang==='ar'?'دوري النخبة':'Elite League'):esc(cname(x))}</button>`).join('')}<button type="button" disabled>${lang==='ar'?'السن المفتوح':'Open Age'} <small>${lang==='ar'?'قريباً':'Soon'}</small></button></div>`;
 }
+const SKINS=[['pitch','الملعب','Pitch','#0c2340','#0d6e47'],['nile','النيل','Nile','#06303a','#0b7285'],['royal','الملكي','Royal','#241046','#6b3fd1'],['sunset','الغروب','Sunset','#2a1710','#b45309']];
+const curSkin=()=>{const k=store.get('skin','pitch');return SKINS.some(x=>x[0]===k)?k:'pitch'};
+const skinPicker=()=>`<h2 class="skinhead">${icon('palette')}${lang==='ar'?'ألوان الموقع':'Site colours'}</h2><div class="skins">${SKINS.map(([k,ar,en,a,b])=>`<button type="button" data-act="skin" data-v="${k}" aria-pressed="${k===curSkin()}"><i style="background:linear-gradient(135deg,${a} 50%,${b} 50%)"></i>${lang==='ar'?ar:en}</button>`).join('')}</div>`;
+function applySkin(k){
+  if(k==='pitch')delete document.documentElement.dataset.skin;else document.documentElement.dataset.skin=k;
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content',SKINS.find(x=>x[0]===k)[3]);
+}
+applySkin(curSkin());
 const views={
 matches(){
   let html='<div class="filters">'+seg('tab',[['all',t('all')],['favs',t('favs')],['comps',t('comps')]],ui.tab);
@@ -193,7 +201,7 @@ settings(){
   const name=user?`<h2>${Auth.label()}</h2><form class="box" data-form="profile"><label>${Auth.label()}<input name="display_name" required maxlength="60" autocomplete="name" value="${esc(ui.name??profile?.display_name)}"></label><button class="btn">${t('save')}</button></form>`
     :`<p class="box meta">${t('nameSignedOut')} <a class="btn ghost small" href="#/me">${t('signin')}</a></p>`;
   return`${name}
-  <h2>${t('lang')}</h2>${seg('lang',[['ar','العربية'],['en','English']],lang)}<h2>${t('theme')}</h2>${seg('theme',[['light',t('light')],['dark',t('dark')],['system',t('system')]],theme)}
+  <h2>${t('lang')}</h2>${seg('lang',[['ar','العربية'],['en','English']],lang)}<h2>${t('theme')}</h2>${seg('theme',[['light',t('light')],['dark',t('dark')],['system',t('system')]],theme)}${skinPicker()}
   <h2>${t('favTeams')}</h2>${favTeams()}`;
 },
 notifications(){return user?`<h2>${icon('bell')}${t('notifs')}</h2><div id="notifs">${Account.list()}</div>`:views.me()},
@@ -269,6 +277,7 @@ document.addEventListener('click',async e=>{
   if(act==='day'){ui.day=v;ui.cal=false;ui.month=null}
   if(act==='cal')ui.cal=!ui.cal;if(act==='month')ui.month=v;
   if(act==='lang'){lang=v;store.set('lang',v);if(user)sb.from('profiles').update({language:v}).eq('id',user.id).then()}
+  if(act==='skin'){store.set('skin',v);applySkin(v)}
   if(act==='theme'){store.set('theme',v);if(v==='system')delete document.documentElement.dataset.theme;else document.documentElement.dataset.theme=v;if(user)sb.from('profiles').update({theme:v}).eq('id',user.id).then()}
   if(act==='pickcomp'){ui.comp=v;render();return}
   if(act==='gotable'){ui.comp=v;location.hash='#/table';return}
