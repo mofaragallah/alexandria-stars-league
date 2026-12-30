@@ -127,7 +127,7 @@ table(){
   const rows=official?snap.rows:computeStandings(teams,counted,D.match_events,r);
   const before=computeStandings(teams,ms.filter(m=>!day(m)||day(m)<=shift(-7)),D.match_events,r);
   const old=before.some(x=>x.p)?new Map(before.map((x,i)=>[x.team_id,i])):null;
-  return`<p class="meta compnote">${esc(cname(c))}<br>${live.length?`<b class="livenote">${lang==='ar'?'ترتيب لايف مؤقت، وبيتغير مع نتيجة الماتشات اللي شغالة':'Provisional live table, changing with the matches in play'}</b>`:official?t('official'):''}</p>
+  return compSwitch(c)+`<p class="meta compnote">${live.length?`<b class="livenote">${lang==='ar'?'ترتيب لايف مؤقت، وبيتغير مع نتيجة الماتشات اللي شغالة':'Provisional live table, changing with the matches in play'}</b>`:official?t('official'):''}</p>
   <table class="tbl"><thead><tr><th>#</th><th class="name">${t('team')}</th>${['P','W','D','L','G','GD','Pts'].map(k=>`<th>${t(k)}</th>`).join('')}</tr></thead><tbody>
   ${rows.map((x,i)=>{const gd=x.gf-x.ga,mv=old&&x.p&&!official?old.get(x.team_id)-i:0;return`<tr${playing.has(x.team_id)?' class="inplay"':''}><td>${i+1}${mv?`<span class="${mv>0?'up':'down'}" title="${Math.abs(mv)}">${icon(mv>0?'up':'down')}</span>`:''}</td><td class="name"><a href="#/team/${x.team_id}">${tlogo(x.team_id)}${esc(tname(x.team_id))}</a>${playing.has(x.team_id)?`<span class="livemark">${t('live')}</span>`:''}</td><td>${x.p}</td><td>${x.w}</td><td>${x.d}</td><td>${x.l}</td><td dir="ltr">${x.gf}:${x.ga}</td><td dir="ltr">${gd>0?'+':''}${gd}</td><td><b>${x.pts}</b></td></tr>`}).join('')}
   </tbody></table><p class="meta">${t('legend')}</p><p><a class="btn ghost small" href="#/competition/${c.id}">${t('rules')}</a></p>`;
