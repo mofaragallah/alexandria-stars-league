@@ -24,10 +24,11 @@ h1,h2,.score,.dayhead,.tbl td b,.row b{font-family:Changa,Cairo,sans-serif;font-
 :root[data-skin=royal][data-theme=dark]{--bg:#05070d;--card:#0d1322;--ink:#fff;--mute:#9aa8c0;--line:#1e2941;--gold-ink:#22d3ee;--accent:#b6ff2e;--on-accent:#05070d;--red:#ff6b6b;color-scheme:dark}
 @media (prefers-color-scheme:dark){:root[data-skin=royal]:not([data-theme=light]){--bg:#05070d;--card:#0d1322;--ink:#fff;--mute:#9aa8c0;--line:#1e2941;--gold-ink:#22d3ee;--accent:#b6ff2e;--on-accent:#05070d;--red:#ff6b6b;color-scheme:dark}}
 :root[data-skin=royal] .card-y{background:#facc15}
-/* Header: a light running along the edge, like a pitch-side LED board */
+/* Header: a soft spotlight drifting across the background */
 :root[data-skin=royal] #top{background:#05070d;border-bottom:3px solid #1e2941}
-:root[data-skin=royal] #top::before{content:"";position:absolute;inset-inline:0;bottom:0;height:3px;background:linear-gradient(90deg,transparent,#22d3ee,#b6ff2e,transparent) no-repeat;background-size:40% 100%;animation:led 3.5s linear infinite}
-@keyframes led{from{background-position:-70% 0}to{background-position:170% 0}}
+:root[data-skin=royal] #top::after{content:none}
+:root[data-skin=royal] #top::before{content:"";position:absolute;inset:-150px -50%;pointer-events:none;background:radial-gradient(circle 130px at 50% 50%,#d9ff8a59,#22d3ee26 45%,transparent 100%);animation:spot 6s ease-in-out infinite alternate}
+@keyframes spot{from{transform:translate(-20%,-5%)}50%{transform:translate(0,7%)}to{transform:translate(20%,-5%)}}
 :root[data-skin=royal] .score{gap:6px;align-items:center}
 :root[data-skin=royal] .score span:not([aria-hidden]){min-width:38px;padding:0 4px;border-radius:6px;color:#b6ff2e;background:linear-gradient(#141c30 49%,#05070d 49%,#05070d 51%,#101728 51%)}
 :root[data-skin=royal] .match:has(.status.live){border-color:var(--accent);animation:livecard 1.8s ease-out infinite}
