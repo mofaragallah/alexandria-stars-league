@@ -179,3 +179,4 @@ body.chat #back{font-size:22px}[dir=ltr] body.chat #back{transform:scaleX(-1)}
 .daybar .chip.on{color:var(--accent);border-color:var(--accent)}
 .daybar svg.i{width:17px;height:17px}
 .dayhead{font-size:13px;color:var(--accent);margin:12px 4px 6px}
+.social svg.brand{width:20px;height:20px;flex:none}
