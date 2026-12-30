@@ -46,11 +46,11 @@ function view(){
   <div class="social">${[['google','Google'],['facebook','Facebook']].map(([k,n])=>`<button type="button" class="btn ghost" data-auth="social" data-p="${k}">${brand(k)}${L('المتابعة بحساب','Continue with')} ${n}</button>`).join('')}</div>
   <p class="or"><span>${L('أو بالإيميل','or with email')}</span></p>
   <form data-authform="in" ${mode==='in'?'':'hidden'}>${email()}${secret('current-password')}<button class="btn wide">${L('ادخل','Sign in')}</button></form>
-  <form data-authform="up" ${mode==='up'?'':'hidden'}>${nameField()}${email()}${secret('new-password')}<p class="meta">${L('كلمة السر 8 حروف على الأقل.','At least 8 characters.')}</p><button class="btn wide">${L('اعمل الحساب','Create account')}</button></form></div>`;
+  <form data-authform="up" ${mode==='up'?'':'hidden'}>${Officials.fields()}${nameField()}${email()}${secret('new-password')}<p class="meta">${L('كلمة السر 8 حروف على الأقل.','At least 8 characters.')}</p><button class="btn wide">${L('اعمل الحساب','Create account')}</button></form></div>`;
 }
 function nameView(){
   const m=App.user?.user_metadata||{};
-  return`<form class="box auth" data-authform="name"><h2>${L('اكتب اسمك الكامل','Enter your full name')}</h2><p class="meta">${L('خطوة واحدة قبل ما تكمل.','One step before you continue.')}</p>${nameField(m.display_name||m.full_name||m.name||'')}<button class="btn wide">${L('كمّل','Continue')}</button><button type="button" class="btn ghost wide" data-act="signout">${L('خروج','Sign out')}</button></form>`;
+  return`<form class="box auth" data-authform="name"><h2>${L('اكتب اسمك الكامل','Enter your full name')}</h2><p class="meta">${L('خطوة واحدة قبل ما تكمل.','One step before you continue.')}</p>${nameField(m.display_name||m.full_name||m.name||'')}${Officials.fields()}<button class="btn wide">${L('كمّل','Continue')}</button><button type="button" class="btn ghost wide" data-act="signout">${L('خروج','Sign out')}</button></form>`;
 }
 const badName=()=>App.say(L('اكتب الاسم الأول واسم العيلة.','Enter your first and last name.'));
 
@@ -79,9 +79,12 @@ document.addEventListener('submit',async e=>{
   const x=Object.fromEntries(new FormData(f)),b=f.querySelector('button.btn');
   const name=kind==='in'?null:fullName(x.name);
   if(kind!=='in'&&!name)return badName();
+  const official=x.account_type==='official',phone=official?Officials.phone(x.phone):'';
+  if(official&&!phone)return App.say(L('رقم الموبايل مش مظبوط','That mobile number is not valid'));
   b.disabled=true;
   try{
     if(kind==='name'){
+      if(official){const{error}=await App.sb.rpc('request_official',{p_team:x.team_id,p_phone:phone});if(error)throw error}
       const{error}=await App.sb.from('profiles').upsert({id:App.user.id,display_name:name});
       if(error)throw error;
       App.named(name);return;
@@ -92,7 +95,7 @@ document.addEventListener('submit',async e=>{
       if(error)App.say(error.code==='email_not_confirmed'?L('أكّد الإيميل من الرسالة اللي وصلتك الأول.','Confirm your email first.'):L('الإيميل أو كلمة السر غلط.','Wrong email or password.'));
       return;
     }
-    const{data,error}=await App.sb.auth.signUp({email:x.email,password:x.password,options:{data:{display_name:name},emailRedirectTo:location.origin+location.pathname}});
+    const{data,error}=await App.sb.auth.signUp({email:x.email,password:x.password,options:{data:{display_name:name,...(official&&{account_type:'official',team_id:x.team_id,phone})},emailRedirectTo:location.origin+location.pathname}});
     if(error)throw error;
     if(data.user?.identities?.length===0)return App.say(L('الإيميل ده متسجل قبل كده. ادخل من «تسجيل الدخول».','This email already has an account. Sign in instead.'));
     if(!data.session){f.reset();App.say(L('بعتنالك رسالة تأكيد على الإيميل.','Check your email to confirm the account.'))}

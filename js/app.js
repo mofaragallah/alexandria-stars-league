@@ -250,7 +250,7 @@ function render(){
   $('#nav').innerHTML=[['matches','cal'],['table','table'],['stats','chart'],['news','news'],['me','user'],...(isStaff()?[['admin','star']]:[])].map(([k,i])=>`<a href="#/${k}" ${(account?'me':v)===k?'aria-current="page"':''}>${icon(i)}${t(k)}</a>`).join('');
   $('#banner').innerHTML=preview?`<span>${t('previewing')}</span><button class="btn ghost" data-a="preview" data-v="0">${t('exit')}</button>`:'';
   if(needName){$('#nav').innerHTML='';$('#main').innerHTML=Auth.nameView();Account.paint();return}
-  if(D){scope(v==='admin'&&isStaff());$('#main').innerHTML=views[v](id);if(v==='admin'&&isStaff())App.admin.after();window.RSVP?.after(v,id)}
+  if(D){scope(v==='admin'&&isStaff());$('#main').innerHTML=views[v](id);if(v==='admin'&&isStaff())App.admin.after();window.RSVP?.after(v,id);window.Officials?.after(v,id)}
   Account.paint();
 }
 let tid;function toast(k){say(t(k),k==='saved'?1500:undefined)}
