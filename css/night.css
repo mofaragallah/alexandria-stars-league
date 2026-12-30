@@ -1,18 +1,34 @@
-/* Match night: stadium under floodlights. Replaces the default skin; nile, royal and sunset are untouched. */
+/* Shared by every skin */
 @font-face{font-family:Changa;font-weight:700;font-display:swap;src:url(../fonts/changa-arabic-700-normal.woff2) format('woff2');unicode-range:U+0600-06FF,U+200C-200F}
 @font-face{font-family:Changa;font-weight:700;font-display:swap;src:url(../fonts/changa-latin-700-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+2000-206F}
 svg.i{fill:currentColor;stroke:none}
 .iconbtn.fav[aria-pressed=true] svg [opacity]{opacity:1}
-:root:not([data-skin]){--navy:#0a1020;--pitch:#b6ff2e;--gold:#22d3ee;--gold-ink:#22d3ee;--bg:#05070d;--card:#0d1322;--ink:#fff;--mute:#9aa8c0;--line:#1e2941;--accent:#b6ff2e;--on-accent:#05070d;--red:#ff6b6b;color-scheme:dark}
-:root:not([data-skin]) .tlogo{background:#27272a}
-:root:not([data-skin]) .card-y{background:#facc15}
-:root:not([data-skin]) :is(h1,h2,.score,.dayhead,.tbl td b,.row b){font-family:Changa,Cairo,sans-serif;font-weight:700}
-:root:not([data-skin]) #top{background:var(--bg);border-bottom:1px solid var(--line);isolation:isolate}
-:root:not([data-skin]) #top::before,:root:not([data-skin]) #top::after{content:"";position:absolute;z-index:0;top:-20px;width:70%;height:260%;border:0;border-radius:0;box-shadow:none;pointer-events:none;transform-origin:50% 0;clip-path:polygon(46% 0,54% 0,100% 100%,0 100%)}
-:root:not([data-skin]) #top::before{inset-inline:-20% auto;background:linear-gradient(#ffffff55,transparent 55%);animation:sweep 7s ease-in-out infinite alternate}
-:root:not([data-skin]) #top::after{inset-inline:auto -20%;background:linear-gradient(#22d3ee66,transparent 55%);animation:sweep 9s ease-in-out -4s infinite alternate-reverse}
-@keyframes sweep{from{transform:rotate(-24deg)}to{transform:rotate(24deg)}}
-:root:not([data-skin]) .score{font-size:32px;gap:6px;align-items:center}
-:root:not([data-skin]) .score span:not([aria-hidden]){min-width:38px;padding:0 4px;border-radius:6px;color:var(--accent);background:linear-gradient(#141c30 49%,#05070d 49%,#05070d 51%,#101728 51%);border:1px solid var(--line)}
-:root:not([data-skin]) .match:has(.status.live){border-color:var(--accent);animation:livecard 1.8s ease-out infinite}
-@keyframes livecard{from{box-shadow:0 0 0 0 #b6ff2e80}to{box-shadow:0 0 0 10px #b6ff2e00}}
+h1,h2,.score,.dayhead,.tbl td b,.row b{font-family:Changa,Cairo,sans-serif;font-weight:700}
+.box.row{padding:12px}
+/* Standings: striped rows with a highlight under the pointer */
+.tbl tr:nth-child(even):not(.inplay,[aria-current]) td{background:color-mix(in srgb,var(--ink) 7%,transparent)}
+.tbl td{transition:background-color .15s}
+.tbl tr:is(:hover,:active) td{background:color-mix(in srgb,var(--accent) 22%,transparent)}
+/* Register banner at the end of the matches page */
+@property --a{syntax:'<angle>';inherits:false;initial-value:0deg}
+.regbanner{display:block;position:relative;overflow:hidden;isolation:isolate;margin-top:22px;padding:20px 16px;text-align:center;border:2px solid transparent;border-radius:16px;color:#fff;background:linear-gradient(#0a1020,#0a1020) padding-box,conic-gradient(from var(--a),#b6ff2e,#22d3ee,#1e2941 45%,#1e2941 70%,#b6ff2e) border-box;animation:spin 4s linear infinite}
+.regbanner b{display:block;font:700 22px/1.6 Changa,Cairo,sans-serif;color:#b6ff2e}
+.regbanner span{font-size:13px}
+.regbanner::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(105deg,transparent 35%,#22d3ee40 50%,transparent 65%);transform:translateX(-100%);animation:shine 3s ease-in-out infinite}
+@keyframes spin{to{--a:360deg}}
+@keyframes shine{60%,to{transform:translateX(100%)}}
+@media (prefers-reduced-motion:reduce){.regbanner,.regbanner::after,#top::before{animation:none!important}}
+/* Match night (takes the old purple "royal" slot): light */
+:root[data-skin=royal]{--navy:#0a1020;--pitch:#3d7500;--gold:#22d3ee;--gold-ink:#0b6b7d;--bg:#f2f5f8;--card:#fff;--ink:#05070d;--mute:#4b5870;--line:#d8e0ea;--accent:#3d7500;--on-accent:#fff;--red:#b3261e;color-scheme:light}
+/* dark */
+:root[data-skin=royal][data-theme=dark]{--bg:#05070d;--card:#0d1322;--ink:#fff;--mute:#9aa8c0;--line:#1e2941;--gold-ink:#22d3ee;--accent:#b6ff2e;--on-accent:#05070d;--red:#ff6b6b;color-scheme:dark}
+@media (prefers-color-scheme:dark){:root[data-skin=royal]:not([data-theme=light]){--bg:#05070d;--card:#0d1322;--ink:#fff;--mute:#9aa8c0;--line:#1e2941;--gold-ink:#22d3ee;--accent:#b6ff2e;--on-accent:#05070d;--red:#ff6b6b;color-scheme:dark}}
+:root[data-skin=royal] .card-y{background:#facc15}
+/* Header: a light running along the edge, like a pitch-side LED board */
+:root[data-skin=royal] #top{background:#05070d;border-bottom:3px solid #1e2941}
+:root[data-skin=royal] #top::before{content:"";position:absolute;inset-inline:0;bottom:0;height:3px;background:linear-gradient(90deg,transparent,#22d3ee,#b6ff2e,transparent) no-repeat;background-size:40% 100%;animation:led 3.5s linear infinite}
+@keyframes led{from{background-position:-70% 0}to{background-position:170% 0}}
+:root[data-skin=royal] .score{gap:6px;align-items:center}
+:root[data-skin=royal] .score span:not([aria-hidden]){min-width:38px;padding:0 4px;border-radius:6px;color:#b6ff2e;background:linear-gradient(#141c30 49%,#05070d 49%,#05070d 51%,#101728 51%)}
+:root[data-skin=royal] .match:has(.status.live){border-color:var(--accent);animation:livecard 1.8s ease-out infinite}
+@keyframes livecard{from{box-shadow:0 0 0 0 #7ac70080}to{box-shadow:0 0 0 10px #7ac70000}}

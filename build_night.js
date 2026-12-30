@@ -15,3 +15,6 @@ for(const f of['index.html','assistant.html']){
   if(f==='index.html')h=h.replace('</body>','<script src="js/night.js"></script>\n</body>');
   fs.writeFileSync('public/'+f,h);
 }
+const app=fs.readFileSync('public/js/app.js','utf8'),end=app.lastIndexOf('})();');
+if(end<0)throw new Error('app.js closure end not found');
+fs.writeFileSync('public/js/app.js',app.slice(0,end)+fs.readFileSync('js/night-app.js','utf8')+app.slice(end));

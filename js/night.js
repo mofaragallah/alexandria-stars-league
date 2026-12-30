@@ -3,7 +3,7 @@
 (()=>{
 const main=document.querySelector('#main'),seen=new Map();
 const run=()=>{
-  if(document.documentElement.dataset.skin||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  if(document.documentElement.dataset.skin!=='royal'||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
   main.querySelectorAll('.score').forEach((s,n)=>{
     const card=s.closest('.match'),id=(card?.getAttribute('href')||location.hash)+'|'+(card?'':n);
     s.querySelectorAll('span:not([aria-hidden])').forEach((d,i)=>{
