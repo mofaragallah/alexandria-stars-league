@@ -51,6 +51,7 @@ function paint(){
   const id=App.user?.id||null;
   if(id!==owner){owner=id;seq++;items=[];seen=new Set();pending.clear();state='loading';if(id)refresh()}
   paintButton();paintMenu();put($('#notifs'),list());
+  for(const el of document.querySelectorAll('[data-unread]')){el.textContent=unread();el.hidden=!unread()}
 }
 
 async function page(table,columns,order){
@@ -120,5 +121,5 @@ document.addEventListener('keydown',e=>{
 addEventListener('hashchange',()=>{close();refresh()});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
 setInterval(()=>{if(!document.hidden)refresh()},60000);
-return{paint,refresh,list};
+return{unread,paint,refresh,list};
 })();
