@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "404072388536",
+    "project_id": "alexandria-stars-league",
+    "storage_bucket": "alexandria-stars-league.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:404072388536:android:303a2476657aacfd72a14d",
+        "android_client_info": {
+          "package_name": "com.alexandriastars.league"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCGBwPwtF5OqipJND99M00tYJrr8SH45NY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
