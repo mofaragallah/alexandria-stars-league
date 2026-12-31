@@ -48,6 +48,19 @@ const pn=id=>D().player.get(id)?.full_name||'';
 const rules=c=>D().competition_rules.filter(r=>r.competition_id===c).sort((a,b)=>b.version-a.version)[0];
 const roster=team=>D().squad_members.filter(s=>s.team_id===team).sort((a,b)=>(a.shirt_number??999)-(b.shirt_number??999)||pn(a.player_id).localeCompare(pn(b.player_id),'ar'));
 const opt=(v,l,cur)=>`<option value="${esc(v)}" ${String(v)===String(cur??'')?'selected':''}>${esc(l)}</option>`;
+const waitingRequests=()=>D().requests.filter(q=>q.status==='pending'&&compAdmin(q.competition_id));
+const FIELDS=()=>({name:L('الاسم','Name'),shirt:L('رقم القميص','Shirt'),position:L('المركز','Position'),birth_year:L('سنة الميلاد','Birth year'),photo_url:L('الصورة','Photo')});
+const KIND=()=>({add:L('إضافة لاعب','Add player'),edit:L('تعديل بيانات','Edit'),remove:L('شيل من القايمة','Remove')});
+const QSTATUS=()=>({pending:L('مستني الموافقة','Waiting approval'),approved:L('اتقبل','Approved'),rejected:L('اترفض','Rejected')});
+/* One request as text; a waiting edit shows old and new values side by side. */
+function requestText(q){
+  const p=D().player.get(q.player_id),s=D().squad_members.find(x=>x.player_id===q.player_id&&x.team_id===q.team_id),d=q.data;
+  const old={name:p?.full_name,shirt:s?.shirt_number,position:s?.position,birth_year:p?.birth_year};
+  const lines=q.kind==='remove'?[]:Object.entries(FIELDS()).filter(([k])=>k in d&&(q.kind==='edit'||(k!=='name'&&d[k]!=null))).map(([k,l])=>k==='photo_url'
+    ?(/^https:\/\//.test(d[k]||'')?`<a href="${esc(d[k])}" target="_blank" rel="noopener">${L('شوف الصورة الجديدة','View new photo')}</a>`:l)
+    :`${l}: ${q.kind==='edit'&&q.status==='pending'?esc(old[k]??'-')+' ← ':''}<b>${esc(d[k]??'-')}</b>`);
+  return`<b>${KIND()[q.kind]}: ${esc(p?.full_name||d.player||d.name||'')}</b>${lines.length?`<br><span class="meta">${lines.join('<br>')}</span>`:''}`;
+}
 const tag=c=>(c.ended_at?L(' (خلص)',' (ended)'):'')+(c.archived?L(' (مخفية)',' (hidden)'):'');
 const mainComp=()=>(D().competitions.find(c=>!c.archived&&!c.ended_at&&compAdmin(c.id))||D().competitions.find(c=>compAdmin(c.id)))?.id;
 const opened=new Set();
@@ -102,6 +115,16 @@ async function findOrAddPlayer(team,name){
   D().player.set(p.id,p);D().squad_members.push({competition_id:comp,team_id:team,player_id:p.id});
   return p.id;
 }
+/* Sends a change for approval; nothing in the squad changes until management accepts it. */
+async function ask(team,kind,player,data){
+  const r=await sb.rpc('request_squad_change',{p_team:team,p_kind:kind,p_player:player,p_data:data});
+  const m=r.error?.message||'';
+  if(/no change/.test(m))throw new Stop(L('مفيش حاجة اتغيرت.','Nothing changed.'));
+  if(/squad is full/.test(m))throw new Stop(L('القايمة كاملة (ومعاها الإضافات المستنية الموافقة).','Squad is full, counting waiting additions.'));
+  fail(r.error);
+  await A.reload();A.render();A.say(L('اتبعت لإدارة المسابقة للموافقة','Sent to competition management for approval'),4000);
+  return false;
+}
 
 /* ---------- free text / voice to event fields ---------- */
 function parseEvent(text,m){
@@ -144,8 +167,10 @@ home(){
   const waiting=D().lineups.filter(l=>l.status==='submitted');
   const tiles=[['matches','cal',L('الماتشات','Matches'),staff()],['squads','user',L('القوايم والفرق','Squads & teams'),true],['lineups','table',L('التشكيلات','Lineups'),true],
     ['news','news',L('الأخبار','News'),staff()],['regs','plus',L('طلبات التسجيل','Registrations'),staff()],['standings','chart',L('الترتيب الرسمي','Official table'),staff()],
+    ['requests','user',L('طلبات القوايم','Squad requests')+(waitingRequests().length?` (${waitingRequests().length})`:''),staff()],
     ['comps','star',L('البطولات والقواعد','Competitions'),staff()],['roles','user',L('الصلاحيات','Roles'),owner()],['broadcast','bell',L('إشعار عام','Broadcast'),owner()],['brand','star',L('لوجو الموقع','Site logo'),owner()]].filter(x=>x[3]);
   return`<h2>${L('لوحة التحكم','Admin')}</h2><div class="tiles">${tiles.map(([k,i,l])=>`<a class="box tile" href="#/admin/${k}">${icon(i)}<span>${l}</span></a>`).join('')}<a class="box tile" href="assistant.html">${icon('chat')}<span>${L('المساعد الذكي','Smart assistant')}</span></a></div>
+  ${waitingRequests().length?`<h2>${L('تعديلات قوايم مستنية موافقتك','Squad changes to approve')}</h2><div class="box"><a class="row" href="#/admin/requests"><span class="grow">${waitingRequests().length} ${L('طلب','requests')}</span>${icon('next','flip')}</a></div>`:''}
   ${waiting.length?`<h2>${L('تشكيلات مستنية المراجعة','Lineups to review')}</h2><div class="box">${waiting.map(l=>`<a class="row" href="#/admin/lineup/${l.match_id}~${l.team_id}"><span class="grow">${esc(tname(l.team_id))}</span>${icon('next','flip')}</a>`).join('')}</div>`:''}
   ${late.length?`<h2>${L('ماتشات فات ميعادها من غير نتيجة','Past matches with no result')}</h2><div class="box">${late.map(matchRow).join('')}</div>`:''}
   <div class="box">${btn('preview','1',L('شوف الموقع كزائر','Preview as guest'))}</div>`;
@@ -207,15 +232,33 @@ squads(team){
   if(compAdmin(t.competition_id))h+=`<form class="box" data-af="teamlogo" data-id="${t.id}">${t.logo_url?`<img class="logo-now" alt="${L('لوجو الفريق','Team logo')}" src="${esc(t.logo_url)}">`:`<p class="meta">${L('الفريق ملوش لوجو.','No logo yet.')}</p>`}
   <label>${L('لوجو الفريق (PNG أو JPG أو WebP)','Team logo (PNG, JPG or WebP)')}<input name="logo" type="file" accept="image/png,image/jpeg,image/webp" required></label>
   <button class="btn">${L('احفظ اللوجو','Save logo')}</button> ${t.logo_url?btn('dellogo',t.id,L('شيل اللوجو','Remove logo')):''}</form>`;
+  const direct=compAdmin(t.competition_id),view=store.get('squadview','list');
+  const mineQ=direct?[]:D().requests.filter(q=>q.team_id===t.id),pend=mineQ.filter(q=>q.status==='pending'),rejected=mineQ.filter(q=>q.status==='rejected').slice(0,3);
+  const toggle=(v,l)=>`<button type="button" data-a="squadview" data-v="${v}" aria-pressed="${view===v}">${l}</button>`;
   h+=`<p class="meta">${L(`${sq.length} لاعب. المسموح من ${r.squad_min} لـ ${r.squad_max}.`,`${sq.length} players. Allowed ${r.squad_min} to ${r.squad_max}.`)}</p>
-  <form class="box" data-af="addplayer" data-id="${t.id}"><label>${L('لاعب جديد','New player')}<input name="name" required minlength="2" maxlength="60"></label><button class="btn">${L('ضيف','Add')}</button></form>
-  <div class="box">${sq.map(s=>{const p=D().player.get(s.player_id);return`<details class="prow"><summary>${s.shirt_number?`<b dir="ltr">${s.shirt_number}</b> `:''}${esc(p.full_name)} <span class="meta">${esc(s.position||'')}</span></summary>
-    <form data-af="player" data-id="${p.id}" data-team="${t.id}">${field(L('الاسم','Name'),'full_name',p.full_name,'required maxlength="60"')}
-    <div class="two">${field(L('رقم القميص','Shirt'),'shirt',s.shirt_number??'','type="number" min="1" max="99"')}<label>${L('المركز','Position')}<select name="position">${opt('','-',s.position)}${POS.map(x=>opt(x,x,s.position)).join('')}</select></label>
-    ${field(L('سنة الميلاد','Birth year'),'birth_year',p.birth_year??'','type="number" min="1940" max="2025"')}<label>${L('صورة','Photo')}<input name="photo" type="file" accept="image/jpeg,image/png,image/webp"></label></div>
-    <button class="btn">${L('احفظ','Save')}</button> ${btn('unsquad',p.id+'~'+t.id,L('شيله من القايمة','Remove'),'danger')}</form></details>`}).join('')||`<p class="empty">${L('القايمة فاضية','Empty squad')}</p>`}</div>`;
+  ${direct?'':`<p class="box meta">${L('أي إضافة أو تعديل أو مسح بيتبعت لإدارة المسابقة، ومش بيظهر غير بعد الموافقة.','Every change goes to competition management and appears only after approval.')}</p>`}
+  ${pend.length||rejected.length?`<div class="box">${pend.map(q=>`<div class="row"><span class="grow">${requestText(q)}<br><span class="tag">${QSTATUS().pending}</span></span>${btn('squadcancel',q.id,L('الغِ الطلب','Cancel'),'ghost small')}</div>`).join('')}${rejected.map(q=>`<div class="row"><span class="grow">${requestText(q)}<br><span class="meta">${L('اترفض: ','Rejected: ')}${esc(q.note||'')}</span></span></div>`).join('')}</div>`:''}
+  <form class="box" data-af="addplayer" data-id="${t.id}"><label>${L('لاعب جديد','New player')}<input name="name" required minlength="2" maxlength="60"></label><button class="btn">${direct?L('ضيف','Add'):L('ابعت للموافقة','Send for approval')}</button></form>
+  <div class="seg" role="group" aria-label="${L('طريقة العرض','View')}">${toggle('list',L('قايمة','List'))}${toggle('grid',L('شبكة','Grid'))}</div>
+  <div class="box${view==='grid'?' sqgrid':''}">${sq.map(s=>{const p=D().player.get(s.player_id),waiting=pend.find(q=>q.player_id===p.id),waits=!!waiting;
+    // The form shows what is already waiting, so a second edit does not drop the first.
+    const v={full_name:p.full_name,shirt:s.shirt_number,position:s.position,birth_year:p.birth_year};
+    if(waiting?.kind==='edit')for(const[k,x]of Object.entries(waiting.data))v[k==='name'?'full_name':k]=x;
+    const img=/^https:\/\//.test(p.photo_url||'')?`<img class="avatar" loading="lazy" alt="" src="${esc(p.photo_url)}">`:`<span class="avatar" aria-hidden="true">${esc((p.full_name||'؟')[0])}</span>`;
+    return`<details class="prow"><summary>${view==='grid'?img:''}${s.shirt_number?`<b dir="ltr">${s.shirt_number}</b> `:''}<span class="pname">${esc(p.full_name)}</span> <span class="meta">${esc(s.position||'')}</span>${waits?` <span class="tag">${QSTATUS().pending}</span>`:''}</summary>
+    <form data-af="player" data-id="${p.id}" data-team="${t.id}">${field(L('الاسم','Name'),'full_name',v.full_name,'required maxlength="60"')}
+    <div class="two">${field(L('رقم القميص','Shirt'),'shirt',v.shirt??'','type="number" min="1" max="99"')}<label>${L('المركز','Position')}<select name="position">${opt('','-',v.position)}${POS.map(x=>opt(x,x,v.position)).join('')}</select></label>
+    ${field(L('سنة الميلاد','Birth year'),'birth_year',v.birth_year??'','type="number" min="1940" max="2025"')}<label>${L('صورة','Photo')}<input name="photo" type="file" accept="image/jpeg,image/png,image/webp"></label></div>
+    <button class="btn">${direct?L('احفظ','Save'):L('ابعت للموافقة','Send for approval')}</button> ${btn('unsquad',p.id+'~'+t.id,L('شيله من القايمة','Remove'),'danger')}</form></details>`}).join('')||`<p class="empty">${L('القايمة فاضية','Empty squad')}</p>`}</div>`;
   if(compAdmin(t.competition_id))h+=`<form class="box" data-af="team" data-id="${t.id}">${field(L('اسم الفريق','Team name'),'name_ar',t.name_ar,'required maxlength="60"')}${field(L('الاسم بالإنجليزي','English name'),'name_en',t.name_en||'','maxlength="60" dir="ltr"')}<button class="btn ghost">${L('احفظ اسم الفريق','Save team')}</button> ${t.archived?btn('restoreteam',t.id,L('رجّع الفريق','Restore team')):btn('delteam',t.id,L('احذف الفريق','Delete team'),'danger')}</form>`;
   return h;
+},
+requests(){
+  if(!staff())return denied();
+  const wait=waitingRequests().slice().reverse(),done=D().requests.filter(q=>q.status!=='pending'&&compAdmin(q.competition_id)).slice(0,20);
+  const who=q=>`<span class="meta">${esc(tname(q.team_id))}، ${esc(A.fmtDay(q.created_at.slice(0,10)))}</span><br>`;
+  return head(L('طلبات تعديل القوايم','Squad change requests'))+`<div class="box">${wait.map(q=>`<div class="row col"><span>${who(q)}${requestText(q)}</span><span class="acts">${btn('squadreview','1~'+q.id,L('وافق','Approve'),'')}${btn('squadreview','0~'+q.id,L('ارفض','Reject'),'danger')}</span></div>`).join('')||`<p class="empty">${L('مفيش طلبات مستنية','Nothing waiting')}</p>`}</div>
+  ${done.length?`<h2>${L('آخر القرارات','Recent decisions')}</h2><div class="box">${done.map(q=>`<div class="row"><span class="grow">${who(q)}${requestText(q)}${q.note?`<br><span class="meta">${esc(q.note)}</span>`:''}</span><span class="tag">${QSTATUS()[q.status]}</span></div>`).join('')}</div>`:''}`;
 },
 lineups(){
   const mine=new Set(myTeams().map(t=>t.id)),rows=[];
@@ -382,7 +425,19 @@ async voice(id,el){
 async unsquad(v){
   const[p,team]=v.split('~');
   if(!confirm(L(`تشيل ${pn(p)} من القايمة؟ أحداثه المتسجلة هتفضل.`,`Remove ${pn(p)}? Past events stay.`)))return false;
+  if(!compAdmin(D().team.get(team).competition_id))return ask(team,'remove',p,{});
   await ok(sb.from('squad_members').delete().eq('player_id',p).eq('team_id',team));
+},
+async squadview(v){store.set('squadview',v);A.render();return false},
+async squadcancel(id){await ok(sb.rpc('cancel_squad_request',{p_id:id}))},
+async squadreview(v){
+  const[yes,id]=v.split('~');let note=null;
+  if(yes==='0'){note=prompt(L('سبب الرفض','Reason for rejecting'))?.trim();if(!note)return false}
+  const r=await sb.rpc('review_squad_request',{p_id:id,p_approve:yes==='1',p_note:note});
+  const m=r.error?.message||'';
+  if(/squad is full/.test(m))throw new Stop(L('القايمة كاملة. ارفض الطلب أو شيل لاعب الأول.','Squad is full.'));
+  if(/already reviewed|not in this squad/.test(m)){await A.reload();A.render();throw new Stop(L('الطلب ده اتراجع أو اللاعب مبقاش في القايمة.','Already reviewed, or the player left the squad.'))}
+  fail(r.error);
 },
 async copylast(v,el){
   const[mid,team]=v.split('~');
@@ -461,6 +516,7 @@ async team(x,id){
   else{const t=await ok(sb.rpc('add_team',{p_comp:x.competition_id,p_name:x.name_ar.trim()}));if(location.hash.startsWith('#/admin/squads')){await A.reload();location.hash='#/admin/squads/'+t}}
 },
 async addplayer(x,team){
+  if(!compAdmin(D().team.get(team).competition_id))return ask(team,'add',null,{name:x.name});
   const r=rules(D().team.get(team).competition_id);
   if(roster(team).length>=r.squad_max)throw new Stop(L(`القايمة كاملة (${r.squad_max}).`,`Squad is full (${r.squad_max}).`));
   if(roster(team).some(s=>norm(pn(s.player_id))===norm(x.name)))throw new Stop(L('اللاعب ده في القايمة أصلاً.','Already in the squad.'));
@@ -468,6 +524,12 @@ async addplayer(x,team){
 },
 async player(x,id,f){
   const team=f.dataset.team,p=D().player.get(id),by=num(x.birth_year);
+  if(!compAdmin(D().team.get(team).competition_id)){
+    const data={name:x.full_name,shirt:x.shirt,position:x.position,birth_year:x.birth_year};
+    const held=D().requests.find(q=>q.status==='pending'&&q.kind==='edit'&&q.player_id===id&&q.team_id===team)?.data.photo_url;
+    if(x.photo?.size)data.photo_url=await upload(x.photo,`teams/${team}/${id}`);else if(held)data.photo_url=held;
+    return ask(team,'edit',id,data);
+  }
   const patch={full_name:x.full_name.trim(),birth_year:by,name_confirmed:true,details_confirmed:by!=null};
   if(x.photo?.size)patch.photo_url=await upload(x.photo,`teams/${team}/${id}`);
   await save('players',p,patch);

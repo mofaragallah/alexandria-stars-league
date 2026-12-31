@@ -232,3 +232,9 @@ body.rsvp-guest #nav{display:none}
 .rsvp-wa{display:flex;width:100%;justify-content:center;align-items:center;gap:8px;min-height:48px;margin-top:10px;border:0;border-radius:12px;background:#0d6e47;color:#fff;font-weight:700}
 .rsvp-dlg{width:min(430px,calc(100% - 24px));border:1px solid var(--line);border-radius:20px;padding:16px;background:var(--card);color:var(--ink)}.rsvp-dlg::backdrop{background:#0009}.rsvp-dlg form{text-align:center;margin-top:10px}
 .rsvp-bubble{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;padding:12px;border-radius:14px;background:color-mix(in srgb,#25d366 16%,var(--card))}
+.sqgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}
+.sqgrid .prow{border:1px solid var(--line);border-radius:12px;padding:4px 6px;min-width:0}
+.sqgrid summary{flex-direction:column;justify-content:center;text-align:center;gap:4px;padding:8px 0;list-style:none}
+.sqgrid summary::-webkit-details-marker{display:none}
+.sqgrid .pname{font-weight:700;overflow-wrap:anywhere}
+.sqgrid .prow[open],.sqgrid .empty{grid-column:1/-1}

@@ -32,6 +32,9 @@ async function load(){
   D.events=new Map();for(const e of D.match_events){if(!D.events.has(e.match_id))D.events.set(e.match_id,[]);D.events.get(e.match_id).push(e)}
   for(const l of D.events.values())l.sort((a,b)=>(a.minute??999)-(b.minute??999));
   scope(false);
+  // Squad change requests are private to team officials and management; guests never ask for them.
+  const signed=(await sb.auth.getSession()).data.session;
+  D.requests=signed?(await sb.from('squad_requests').select('*').order('created_at',{ascending:false}).limit(200)).data||[]:[];
   const s=await sb.from('site_settings').select('logo_url').maybeSingle();
   D.logo=s.error?store.get('logo',''):s.data?.logo_url||'';store.set('logo',D.logo);
 }
