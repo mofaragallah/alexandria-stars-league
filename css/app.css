@@ -266,3 +266,4 @@ a.side{display:block;border-radius:10px}
 @keyframes sheet-in{from{opacity:0;transform:translateY(16px) scale(.94)}}
 @keyframes fade-in{from{opacity:0}}
 @media (prefers-reduced-motion:reduce){.sheet,.sheet::backdrop{animation:none!important}}
+[data-unread][hidden]{display:none}

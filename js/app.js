@@ -217,6 +217,8 @@ help(){
   <a class="btn" href="${CONFIG.facebook}" target="_blank" rel="noopener">${icon('ext')}${t('fbPage')}</a> <a class="btn ghost" href="#/register">${icon('plus')}${t('register')}</a>`;
 },
 me(){
+  // Anyone who runs something gets the admin tools and their account on this one page.
+  if(user&&isStaff())return App.admin.view('home');
   return`${user?'':Auth.view()}
   <a class="box row" href="#/settings">${icon('gear')}<span class="grow"><b>${t('settings')}</b><br><span class="meta">${t('settingsHint')}</span></span>${icon('next','flip')}</a>
   <a class="btn ghost" href="#/register">${icon('plus')}${t('register')}</a>`;
@@ -253,10 +255,11 @@ function render(){
   document.documentElement.lang=lang;document.documentElement.dir=lang==='ar'?'rtl':'ltr';
   const head=`<div class="bar">${sub?`<button class="iconbtn" data-act="back" aria-label="${t('back')}">${icon('back','flip')}</button>`:mark()}<h1>${t('brand')}<small>${t('sub')}</small></h1><div class="acct" id="acct"></div></div>`;
   if(head!==header)$('#top').innerHTML=header=head;
-  $('#nav').innerHTML=[['matches','cal'],['table','table'],['stats','chart'],['news','news'],['me','user'],...(isStaff()?[['admin','star']]:[])].map(([k,i])=>`<a href="#/${k}" ${(account?'me':v)===k?'aria-current="page"':''}>${icon(i)}${t(k)}</a>`).join('');
+  $('#nav').innerHTML=[['matches','cal'],['table','table'],['stats','chart'],['news','news'],['me',!preview&&roles.length?'star':'user']].map(([k,i])=>`<a href="#/${k}" ${(account||v==='admin'?'me':v)===k?'aria-current="page"':''}>${icon(i)}${t(k)}</a>`).join('');
   $('#banner').innerHTML=preview?`<span>${t('previewing')}</span><button class="btn ghost" data-a="preview" data-v="0">${t('exit')}</button>`:'';
   if(needName){$('#nav').innerHTML='';$('#main').innerHTML=Auth.nameView();Account.paint();return}
-  if(D){scope(v==='admin'&&isStaff());$('#main').innerHTML=views[v](id);if(v==='admin'&&isStaff())App.admin.after();window.RSVP?.after(v,id)}
+  const panel=(v==='admin'||v==='me')&&isStaff();
+  if(D){scope(panel);$('#main').innerHTML=views[v](id);if(panel)App.admin.after();window.RSVP?.after(v,id)}
   Account.paint();
 }
 let tid;function toast(k){say(t(k),k==='saved'?1500:undefined)}
@@ -327,5 +330,5 @@ async function boot(){
 }
 document.addEventListener('DOMContentLoaded',boot);
 // Refresh while a match is live, without interrupting typing.
-setInterval(async()=>{if(!D||document.hidden||location.hash.startsWith('#/admin')||!(D.matches.some(m=>m.status==='live')||location.hash.startsWith('#/table'))||document.activeElement?.matches('input,textarea,select'))return;try{await load();render()}catch{}},30000);
+setInterval(async()=>{if(!D||document.hidden||location.hash.startsWith('#/admin')||(location.hash.startsWith('#/me')&&isStaff())||!(D.matches.some(m=>m.status==='live')||location.hash.startsWith('#/table'))||document.activeElement?.matches('input,textarea,select'))return;try{await load();render()}catch{}},30000);
 })();

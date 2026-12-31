@@ -181,10 +181,12 @@ home(){
     ['news','news',L('الأخبار','News'),staff()],['regs','plus',L('طلبات التسجيل','Registrations'),staff()],['standings','chart',L('الترتيب الرسمي','Official table'),staff()],
     ['requests','user',L('طلبات القوايم','Squad requests')+(waitingRequests().length?` (${waitingRequests().length})`:''),staff()],
     ['comps','star',L('البطولات والقواعد','Competitions'),staff()],['roles','user',L('الصلاحيات','Roles'),owner()],['broadcast','bell',L('إشعار عام','Broadcast'),owner()],['brand','star',L('لوجو الموقع','Site logo'),owner()]].filter(x=>x[3]);
-  return`<h2>${L('لوحة التحكم','Admin')}</h2><div class="tiles">${tiles.map(([k,i,l])=>`<a class="box tile" href="#/admin/${k}">${icon(i)}<span>${l}</span></a>`).join('')}<a class="box tile" href="assistant.html">${icon('chat')}<span>${L('المساعد الذكي','Smart assistant')}</span></a></div>
-  ${waitingRequests().length?`<h2>${L('تعديلات قوايم مستنية موافقتك','Squad changes to approve')}</h2><div class="box"><a class="row" href="#/admin/requests"><span class="grow">${waitingRequests().length} ${L('طلب','requests')}</span>${icon('next','flip')}</a></div>`:''}
+  const todo=waitingRequests().length||waiting.length||late.length;
+  return`${todo?`<h2>${L('محتاج منك','Waiting for you')}</h2>`:''}
+  ${waitingRequests().length?`<div class="box"><a class="row" href="#/admin/requests"><span class="grow">${L('طلبات تعديل القوايم','Squad change requests')}</span><span class="tag">${waitingRequests().length}</span>${icon('next','flip')}</a></div>`:''}
   ${waiting.length?`<h2>${L('تشكيلات مستنية المراجعة','Lineups to review')}</h2><div class="box">${waiting.map(l=>`<a class="row" href="#/admin/lineup/${l.match_id}~${l.team_id}"><span class="grow">${esc(tname(l.team_id))}</span>${icon('next','flip')}</a>`).join('')}</div>`:''}
   ${late.length?`<h2>${L('ماتشات فات ميعادها من غير نتيجة','Past matches with no result')}</h2><div class="box">${late.map(matchRow).join('')}</div>`:''}
+  <h2>${L('أدوات الإدارة','Admin tools')}</h2><div class="tiles">${tiles.map(([k,i,l])=>`<a class="box tile" href="#/admin/${k}">${icon(i)}<span>${l}</span></a>`).join('')}<a class="box tile" href="assistant.html">${icon('chat')}<span>${L('المساعد الذكي','Smart assistant')}</span></a></div>
   <div class="box">${btn('preview','1',L('شوف الموقع كزائر','Preview as guest'))}</div>`;
 },
 matches(){
@@ -675,5 +677,17 @@ document.addEventListener('change',e=>{
     else await ok(sb.from('featured_picks').delete().eq('competition_id',el.dataset.feature));
   });
 });
-A.admin={view:(page='home',id)=>(pages[page]||pages.home)(id),after,parseEvent};
+/* The landing page: who you are, the tools your role gives you, then your own account. */
+function view(page='home',id){
+  const body=(pages[page]||pages.home)(id),hub=!staff()&&officialTeams().length>0;
+  if(!(page==='home'||!pages[page]||(page==='squads'&&hub)))return body;
+  const name=A.profile?.display_name?.trim()||A.user.email||'';
+  const role=owner()?L('المالك','Owner'):staff()?L('مدير المسابقة','Competition manager'):L('إداري فريق','Team official');
+  const link=(href,i,label,extra='')=>`<a class="row" href="${href}">${icon(i)}<span class="grow"><b>${label}</b></span>${extra}${icon('next','flip')}</a>`;
+  const n=window.Account.unread();
+  return`<div class="box row"><span class="avatar" aria-hidden="true">${esc(name[0]||'؟')}</span><span class="grow"><b>${esc(name)}</b><br><span class="meta" dir="ltr">${esc(A.user.email||'')}</span></span><span class="tag">${role}</span></div>
+  ${body}
+  <h2>${L('حسابي','My account')}</h2><div class="box">${link('#/notifications','bell',L('الإشعارات','Notifications'),`<span class="tag" data-unread ${n?'':'hidden'}>${n}</span>`)}${link('#/settings','gear',L('الإعدادات','Settings'))}</div>`;
+}
+A.admin={view,after,parseEvent};
 })();
