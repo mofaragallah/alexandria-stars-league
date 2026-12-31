@@ -33,15 +33,18 @@ function teamBoard(t){
   const players=[...stats].sort((a,b)=>b[1].g-a[1].g||b[1].a-a[1].a);
   const from=Math.max(0,Math.min(i-2,rows.length-5));
   const tile=(v,l)=>`<div class="box tile"><b dir="ltr">${v}</b><span>${l}</span></div>`;
-  return`<div class="box row">${A.tlogo(t.id)}<span class="grow"><b>${esc(t.name_ar)}</b><br><span class="meta">${esc(c?.name_ar||'')}</span></span><span class="tag">${L('إداري','Official')} - ${esc(t.name_ar)}</span></div>
-  <div class="tiles">${tile(i<0?'-':i+1,L('المركز','Position'))}${tile(me.pts,L('النقاط','Points'))}${tile(me.p,L('لعب','Played'))}${tile(me.w,L('فوز','Won'))}${tile(me.d,L('تعادل','Drawn'))}${tile(me.l,L('خسارة','Lost'))}${tile(`${me.gf}:${me.ga}`,L('له وعليه','Goals'))}${tile(sq.length,L('لاعبين','Players'))}</div>
-  <h2>${L('آخر النتايج','Latest results')}</h2><div class="box">${done.map(m=>line(m,true)).join('')||`<p class="empty">${L('لسه مفيش نتايج','No results yet')}</p>`}</div>
-  <h2>${L('الماتشات الجاية','Coming matches')}</h2><div class="box">${next.map(m=>line(m,false)).join('')||`<p class="empty">${L('مفيش ماتشات جاية','Nothing scheduled')}</p>`}</div>
+  return{header:`<div class="box row">${A.tlogo(t.id)}<span class="grow"><b>${esc(t.name_ar)}</b><br><span class="meta">${esc(c?.name_ar||'')}</span></span><span class="tag">${L('إداري','Official')} - ${esc(t.name_ar)}</span></div>`,
+  latest:`<h2>${L('آخر النتايج','Latest results')}</h2><div class="box">${done.map(m=>line(m,true)).join('')||`<p class="empty">${L('لسه مفيش نتايج','No results yet')}</p>`}</div>
+  <h2>${L('الماتشات الجاية','Coming matches')}</h2><div class="box">${next.map(m=>line(m,false)).join('')||`<p class="empty">${L('مفيش ماتشات جاية','Nothing scheduled')}</p>`}</div>`,
+  stats:`<div class="tiles">${tile(i<0?'-':i+1,L('المركز','Position'))}${tile(me.pts,L('النقاط','Points'))}${tile(me.p,L('لعب','Played'))}${tile(me.w,L('فوز','Won'))}${tile(me.d,L('تعادل','Drawn'))}${tile(me.l,L('خسارة','Lost'))}${tile(`${me.gf}:${me.ga}`,L('له وعليه','Goals'))}${tile(sq.length,L('لاعبين','Players'))}</div>
   <h2>${L('الترتيب','Table')}</h2><table class="tbl"><thead><tr><th>#</th><th class="name">${L('الفريق','Team')}</th><th>${L('لعب','P')}</th><th>${L('فرق','GD')}</th><th>${L('نقط','Pts')}</th></tr></thead><tbody>${rows.slice(from,from+5).map((x,n)=>{const own=x.team_id===t.id,v=own?'b':'span';return`<tr${own?' aria-current="true"':''}><td>${from+n+1}</td><td class="name"><${v}>${esc(tname(x.team_id))}</${v}></td><td>${x.p}</td><td dir="ltr">${x.gf-x.ga}</td><td><${v}>${x.pts}</${v}></td></tr>`}).join('')}</tbody></table>
-  <h2>${L('الهدافين وإحصائيات اللاعبين','Scorers and player stats')}</h2>${players.length?`<table class="tbl"><thead><tr><th class="name">${L('اللاعب','Player')}</th><th>${L('أهداف','Goals')}</th><th>${L('صناعة','Assists')}</th><th>${L('إنذار','Yellow')}</th><th>${L('طرد','Red')}</th></tr></thead><tbody>${players.map(([p,s])=>`<tr><td class="name">${esc(pn(p))}</td><td><b>${s.g}</b></td><td>${s.a}</td><td>${s.y}</td><td>${s.r}</td></tr>`).join('')}</tbody></table>`:`<p class="box empty">${L('لسه مفيش أهداف أو كروت','No goals or cards yet')}</p>`}
-  <h2>${L('الجهاز الفني','Coaching staff')}</h2><form class="box" data-af="teamstaff" data-id="${t.id}">${field(L('المدير الفني','Head coach'),'head',t.head_coach||'','maxlength="60"')}${field(L('المدرب المساعد','Assistant coach'),'assistant',t.assistant_coach||'','maxlength="60"')}<button class="btn">${L('احفظ','Save')}</button></form>
-  <h2>${L('القايمة','Squad')}</h2>`;
+  <h2>${L('الهدافين وإحصائيات اللاعبين','Scorers and player stats')}</h2>${players.length?`<table class="tbl"><thead><tr><th class="name">${L('اللاعب','Player')}</th><th>${L('أهداف','Goals')}</th><th>${L('صناعة','Assists')}</th><th>${L('إنذار','Yellow')}</th><th>${L('طرد','Red')}</th></tr></thead><tbody>${players.map(([p,s])=>`<tr><td class="name">${esc(pn(p))}</td><td><b>${s.g}</b></td><td>${s.a}</td><td>${s.y}</td><td>${s.r}</td></tr>`).join('')}</tbody></table>`:`<p class="box empty">${L('لسه مفيش أهداف أو كروت','No goals or cards yet')}</p>`}`,
+  coach:`<h2>${L('الجهاز الفني','Coaching staff')}</h2><form class="box" data-af="teamstaff" data-id="${t.id}">${field(L('المدير الفني','Head coach'),'head',t.head_coach||'','maxlength="60"')}${field(L('المدرب المساعد','Assistant coach'),'assistant',t.assistant_coach||'','maxlength="60"')}<button class="btn">${L('احفظ','Save')}</button></form>`};
 }
+/* Section buttons for the team official; each one is a link so Back works. */
+const tabs=(label,cur,items)=>`<nav class="seg" aria-label="${label}">${items.map(([k,href,text])=>`<a href="${href}"${k===cur?' aria-current="page"':''}>${text}</a>`).join('')}</nav>`;
+const upcoming=t=>D().matches.filter(m=>(m.home_team_id===t||m.away_team_id===t)&&['live','scheduled','postponed'].includes(m.status))
+  .sort((a,b)=>(A.day(a)||'9999').localeCompare(A.day(b)||'9999')).slice(0,5);
 const staff=()=>A.roles.some(r=>r.role==='owner'||r.role==='organizer');
 const tname=id=>D().team.get(id)?.name_ar||'';
 const pn=id=>D().player.get(id)?.full_name||'';
@@ -163,6 +166,8 @@ brand(){
   <button class="btn">${L('احفظ اللوجو','Save logo')}</button> ${D().logo?btn('logoreset','1',L('رجّع اللوجو الأصلي','Use default logo')):''}</form>`;
 },
 home(){
+  // A team official's admin area is the team page itself.
+  if(!staff()&&officialTeams().length)return pages.squads();
   const today=A.today(),late=D().matches.filter(m=>m.status==='scheduled'&&A.day(m)&&A.day(m)<today&&compAdmin(m.competition_id));
   const waiting=D().lineups.filter(l=>l.status==='submitted');
   const tiles=[['matches','cal',L('الماتشات','Matches'),staff()],['squads','user',L('القوايم والفرق','Squads & teams'),true],['lineups','table',L('التشكيلات','Lineups'),true],
@@ -217,18 +222,31 @@ match(id){
   <button class="btn">${L('ضيف الحدث','Add event')}</button></form>
   <h2>${L('التشكيل','Lineups')}</h2><div class="box">${[m.home_team_id,m.away_team_id].map(t=>`<a class="row" href="#/admin/lineup/${m.id}~${t}"><span class="grow">${esc(tname(t))}</span><span class="meta">${STATUS()[D().lineups.find(l=>l.match_id===m.id&&l.team_id===t)?.status]||L('مفيش','None')}</span></a>`).join('')}</div>`+details;
 },
-squads(team){
+squads(key){
+  let[team,sec='results',sub='latest']=String(key||'').split('~');
   const teams=myTeams(),mine=officialTeams();
   // A team official lands straight on the team, with no picker when there is only one.
   if(!team&&!staff()&&mine.length)team=mine[0].id;
   const t=teams.find(x=>x.id===team),official=t&&mine.includes(t);
-  let h=head(L('القوايم والفرق','Squads & teams'))+(!staff()&&mine.length===1?'':`<label>${L('الفريق','Team')}<select data-go="#/admin/squads/">${teamOpts(teams,team,L('اختار فريق','Pick a team'))}</select></label>`);
+  const hub=!staff()&&mine.length>0;
+  let h=(hub?`<h2>${L('صفحة إداري الفريق','Team official')}</h2>`:head(L('القوايم والفرق','Squads & teams')))+(!staff()&&mine.length===1?'':`<label>${L('الفريق','Team')}<select data-go="#/admin/squads/">${teamOpts(teams,team,L('اختار فريق','Pick a team'))}</select></label>`);
   if(!t){
     const comps=D().competitions.filter(c=>compAdmin(c.id)&&!c.ended_at);
     return h+(comps.length?`<form class="box" data-af="team"><label>${L('فريق جديد','New team')}<input name="name_ar" required maxlength="60"></label><label>${L('البطولة','Competition')}<select name="competition_id">${compOpts(null,null,comps)}</select></label><button class="btn">${L('ضيف الفريق','Add team')}</button></form>`:'');
   }
   const r=rules(t.competition_id),sq=roster(t.id);
-  if(official)h+=teamBoard(t);
+  if(official){
+    const board=teamBoard(t),to=(a,b)=>`#/admin/squads/${t.id}~${a}${b?'~'+b:''}`;
+    const held=D().requests.filter(q=>q.team_id===t.id&&q.status==='pending').length;
+    h+=board.header+tabs(L('أقسام الفريق','Team sections'),sec,[['results',to('results'),L('النتايج والإحصائيات','Results & stats')],['squad',to('squad'),L('القوايم','Squad')+(held?` (${held})`:'')],['attend',to('attend'),L('تأكيد الحضور','Attendance')]]);
+    const more=hub?`<p class="acts"><a class="btn ghost" href="#/admin/lineups">${L('التشكيلات','Lineups')}</a><a class="btn ghost" href="assistant.html">${L('المساعد الذكي','Smart assistant')}</a>${btn('preview','1',L('شوف الموقع كزائر','Preview as guest'))}</p>`:'';
+    if(sec==='results')return h+tabs(L('النتايج والإحصائيات','Results and stats'),sub,[['latest',to('results','latest'),L('النتايج','Results')],['stats',to('results','stats'),L('الإحصائيات','Statistics')]])+board[sub==='stats'?'stats':'latest']+more;
+    if(sec==='attend'){
+      const ids=upcoming(t.id).map(m=>m.id);
+      return h+(ids.length?`<div id="rsvp" data-team="${t.id}" data-matches="${ids.join(',')}"></div>`:`<p class="box empty">${L('مفيش ماتشات جاية','Nothing scheduled')}</p>`)+more;
+    }
+    h+=board.coach;
+  }
   if(compAdmin(t.competition_id))h+=`<form class="box" data-af="teamlogo" data-id="${t.id}">${t.logo_url?`<img class="logo-now" alt="${L('لوجو الفريق','Team logo')}" src="${esc(t.logo_url)}">`:`<p class="meta">${L('الفريق ملوش لوجو.','No logo yet.')}</p>`}
   <label>${L('لوجو الفريق (PNG أو JPG أو WebP)','Team logo (PNG, JPG or WebP)')}<input name="logo" type="file" accept="image/png,image/jpeg,image/webp" required></label>
   <button class="btn">${L('احفظ اللوجو','Save logo')}</button> ${t.logo_url?btn('dellogo',t.id,L('شيل اللوجو','Remove logo')):''}</form>`;
@@ -259,6 +277,11 @@ requests(){
   const who=q=>`<span class="meta">${esc(tname(q.team_id))}، ${esc(A.fmtDay(q.created_at.slice(0,10)))}</span><br>`;
   return head(L('طلبات تعديل القوايم','Squad change requests'))+`<div class="box">${wait.map(q=>`<div class="row col"><span>${who(q)}${requestText(q)}</span><span class="acts">${btn('squadreview','1~'+q.id,L('وافق','Approve'),'')}${btn('squadreview','0~'+q.id,L('ارفض','Reject'),'danger')}</span></div>`).join('')||`<p class="empty">${L('مفيش طلبات مستنية','Nothing waiting')}</p>`}</div>
   ${done.length?`<h2>${L('آخر القرارات','Recent decisions')}</h2><div class="box">${done.map(q=>`<div class="row"><span class="grow">${who(q)}${requestText(q)}${q.note?`<br><span class="meta">${esc(q.note)}</span>`:''}</span><span class="tag">${QSTATUS()[q.status]}</span></div>`).join('')}</div>`:''}`;
+},
+attendance(key){
+  const[mid,team]=String(key).split('~'),m=D().matches.find(x=>x.id===mid);
+  if(!m||![m.home_team_id,m.away_team_id].includes(team)||!myTeams().some(t=>t.id===team))return denied();
+  return head(L('تأكيد الحضور','Attendance'),`#/admin/squads/${team}~attend`)+`<div id="rsvp"></div><p class="acts"><a class="btn ghost" href="#/admin/lineup/${mid}~${team}">${L('التشكيل','Lineup')}</a>${compAdmin(m.competition_id)?`<a class="btn ghost" href="#/admin/match/${mid}">${L('إدارة الماتش','Manage match')}</a>`:''}</p>`;
 },
 lineups(){
   const mine=new Set(myTeams().map(t=>t.id)),rows=[];

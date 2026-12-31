@@ -238,3 +238,4 @@ body.rsvp-guest #nav{display:none}
 .sqgrid summary::-webkit-details-marker{display:none}
 .sqgrid .pname{font-weight:700;overflow-wrap:anywhere}
 .sqgrid .prow[open],.sqgrid .empty{grid-column:1/-1}
+.seg>a[aria-current]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
