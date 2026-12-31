@@ -9,6 +9,9 @@ const L=(ar,en)=>App.lang==='ar'?ar:en;
 const flag=(k,v)=>{try{if(v===undefined)return sessionStorage.getItem(k);v===null?sessionStorage.removeItem(k):sessionStorage.setItem(k,v)}catch{return null}};
 const limit=(p,ms)=>Promise.race([p,new Promise((_,no)=>setTimeout(()=>no(new Error('timeout')),ms))]);
 let mode='in';
+const isNative=()=>!!(window.Capacitor?.isNativePlatform?.()||(window.Capacitor?.getPlatform&&window.Capacitor.getPlatform()!=='web'));
+const authRedirect=()=>isNative()?'com.alexandriastars.league://':'https://www.alex-league.xyz';
+window.Capacitor?.Plugins?.App?.addListener?.('appUrlOpen',async({url})=>{try{const u=new URL(url),h=new URLSearchParams(u.hash.slice(1)),code=u.searchParams.get('code');if(code)await App.sb.auth.exchangeCodeForSession(code);else if(h.get('access_token'))await App.sb.auth.setSession({access_token:h.get('access_token'),refresh_token:h.get('refresh_token')});location.hash='#/me';}catch{}});
 
 /* A saved session the server no longer accepts is removed, so the page never hangs on it. */
 async function guard(sb,raw){
@@ -58,7 +61,7 @@ async function social(provider){
   const r=await fetch(CONFIG.url+'/auth/v1/settings',{headers:{apikey:CONFIG.key}});
   if(!r.ok)throw new Error('settings');
   if(!(await r.json()).external?.[provider])return App.say(L('الدخول ده لسه متفعلش. استخدم الإيميل.','This sign-in is not switched on yet. Use email.'));
-  const{error}=await App.sb.auth.signInWithOAuth({provider,options:{redirectTo:location.origin+location.pathname}});
+  const{error}=await App.sb.auth.signInWithOAuth({provider,options:{redirectTo:authRedirect()}});
   if(error)throw error;
 }
 const failed=()=>App.say(L('حصلت مشكلة. جرّب تاني.','Something went wrong. Try again.'));
@@ -92,7 +95,7 @@ document.addEventListener('submit',async e=>{
       if(error)App.say(error.code==='email_not_confirmed'?L('أكّد الإيميل من الرسالة اللي وصلتك الأول.','Confirm your email first.'):L('الإيميل أو كلمة السر غلط.','Wrong email or password.'));
       return;
     }
-    const{data,error}=await App.sb.auth.signUp({email:x.email,password:x.password,options:{data:{display_name:name},emailRedirectTo:location.origin+location.pathname}});
+    const{data,error}=await App.sb.auth.signUp({email:x.email,password:x.password,options:{data:{display_name:name},emailRedirectTo:authRedirect()}});
     if(error)throw error;
     if(data.user?.identities?.length===0)return App.say(L('الإيميل ده متسجل قبل كده. ادخل من «تسجيل الدخول».','This email already has an account. Sign in instead.'));
     if(!data.session){f.reset();App.say(L('بعتنالك رسالة تأكيد على الإيميل.','Check your email to confirm the account.'))}
