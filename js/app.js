@@ -60,13 +60,15 @@ function scorers(m,team){
   return[...g].map(([n,x])=>`<div>${esc(n)}${x.mins.length?` <span dir="ltr">${x.mins.map(v=>v+'′').join(' ')}</span>`:x.c>1?` <span dir="ltr">×${x.c}</span>`:''}</div>`).join('');
 }
 function minute(m){if(m.status!=='live'||!m.live_started_at)return'';const n=Math.floor((Date.now()-Date.parse(m.live_started_at))/6e4)+1;return n>0&&n<200?` ${n}′`:''}
+/* A card that is not itself a link lets each team open its own page. */
+const side=(id,inCard)=>inCard?`<div class="side">${tlogo(id)}${esc(tname(id))}</div>`:`<a class="side" href="#/team/${id}">${tlogo(id)}${esc(tname(id))}</a>`;
 function card(m,link=true){
   const c=D.comp.get(m.competition_id),played=m.status==='finished'||m.status==='live';
   const meta=[fmtDay(day(m)),fmtTime(m),m.venue].filter(Boolean).map(esc).join('، ');
   return`<${link?`a href="#/match/${m.id}"`:'div'} class="match"><div class="league">${esc(cname(c))}</div><div class="meta">${meta}</div>
-  <div class="board"><div class="side">${tlogo(m.home_team_id)}${esc(tname(m.home_team_id))}</div>
+  <div class="board">${side(m.home_team_id,link)}
   <div class="mid"><div class="status ${m.status}">${t('st_'+m.status)}${minute(m)}</div><div class="score">${played?`<span>${m.home_score??0}</span><span aria-hidden="true">:</span><span>${m.away_score??0}</span>`:'<span>-</span>'}</div></div>
-  <div class="side">${tlogo(m.away_team_id)}${esc(tname(m.away_team_id))}</div>
+  ${side(m.away_team_id,link)}
   <div class="scorers">${scorers(m,m.home_team_id)}</div><div></div><div class="scorers">${scorers(m,m.away_team_id)}</div></div>
   ${played&&m.estimated?`<span class="tag">${t('unconfirmed')}</span>`:''}</${link?'a':'div'}>`;
 }
@@ -180,7 +182,7 @@ player(id){
   const ids=new Set([...ev.map(e=>e.match_id),...D.match_events.filter(e=>e.assist_player_id===id).map(e=>e.match_id)]);
   const info=[p.birth_year&&p.details_confirmed&&`${t('age')}: ${new Date().getFullYear()-p.birth_year}`,...sq.map(s=>[s.position&&`${t('position')}: ${s.position}`,s.shirt_number&&`${t('shirt')}: ${s.shirt_number}`].filter(Boolean).join('، '))].filter(Boolean);
   const photo=url(p.photo_url);
-  return`${photo?`<a class="pphoto" href="${Photo.full(photo)}" target="_blank" rel="noopener"><img src="${photo}" alt="${esc(p.full_name)}"><span class="meta">${lang==='ar'?'اضغط تشوف الصورة كاملة':'Tap for the full photo'}</span></a>`:''}<div class="box row">${photo?'':avatar(id)}<span class="grow"><b>${esc(p.full_name)}</b><br>${sq.map(s=>`<a class="meta" href="#/team/${s.team_id}">${esc(tname(s.team_id))}</a>`).join(' ')}<br><span class="meta">${info.map(esc).join('، ')}</span></span></div>
+  return`${photo?`<a class="pphoto" href="${Photo.full(photo)}" target="_blank" rel="noopener"><img src="${photo}" alt="${esc(p.full_name)}"><span class="meta">${lang==='ar'?'اضغط تشوف الصورة كاملة':'Tap for the full photo'}</span></a>`:''}${!preview&&roles.some(r=>r.role==='owner'||(r.role==='organizer'&&sq.some(s=>s.competition_id===r.competition_id)))?`<p class="acts center"><button type="button" class="btn ghost small" data-a="photoedit" data-v="${id}">${lang==='ar'?(photo?'تعديل الصورة':'ضيف صورة'):(photo?'Edit photo':'Add photo')}</button></p>`:''}<div class="box row">${photo?'':avatar(id)}<span class="grow"><b>${esc(p.full_name)}</b><br>${sq.map(s=>`<a class="meta" href="#/team/${s.team_id}">${esc(tname(s.team_id))}</a>`).join(' ')}<br><span class="meta">${info.map(esc).join('، ')}</span></span></div>
   <div class="box">${[['goals',n(['goal','penalty'])],['assists',D.match_events.filter(e=>e.assist_player_id===id&&seen.has(e.match_id)).length],['yellows',n(['yellow'])],['reds',n(['red'])]].map(([k,v])=>`<div class="row"><span class="grow">${t(k)}</span><b>${v}</b></div>`).join('')}</div>
   <h2>${t('history')}</h2>${D.matches.filter(m=>ids.has(m.id)).map(m=>card(m)).join('')||empty('noData')}`;
 },

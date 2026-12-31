@@ -55,5 +55,26 @@ async function files(input){
   return{crop:await jpeg(s.img,x,y,side,side,out,out,.9),full:await jpeg(s.img,0,0,W,H,Math.round(W*k),Math.round(H*k),.88)};
 }
 document.addEventListener('change',e=>{if(e.target.matches('input[type=file][name=photo]'))e.target._ready=choose(e.target)});
-return{files,full};
+/* A sheet over the blurred page that animates in and out. Esc, the X and the backdrop all close it. */
+function sheet(html,cls,label){
+  const d=document.createElement('dialog'),toast=document.getElementById('toast'),home=toast.parentNode,next=toast.nextSibling;
+  d.className='sheet '+cls;d.setAttribute('aria-label',label);
+  d.innerHTML=`<button type="button" class="sheet-x" aria-label="${L('قفل','Close')}">×</button>${html}`;
+  let leaving=false;
+  d.shut=()=>{if(leaving)return;leaving=true;d.classList.add('closing');setTimeout(()=>d.close(),matchMedia('(prefers-reduced-motion: reduce)').matches?0:200)};
+  d.querySelector('.sheet-x').onclick=d.shut;
+  d.addEventListener('click',e=>{if(e.target===d)d.shut()});
+  d.addEventListener('cancel',e=>{e.preventDefault();d.shut()});
+  const route=()=>d.shut();addEventListener('hashchange',route);
+  d.addEventListener('close',()=>{removeEventListener('hashchange',route);home.insertBefore(toast,next);d.remove()});
+  // The toast moves inside while open, otherwise the backdrop would cover error messages.
+  document.body.append(d);d.append(toast);d.showModal();return d;
+}
+document.addEventListener('click',e=>{
+  const a=e.target.closest('a.pphoto');if(!a||e.ctrlKey||e.metaKey||e.shiftKey)return;
+  e.preventDefault();
+  const thumb=a.querySelector('img'),d=sheet('<img>','viewer',thumb.alt),img=d.querySelector('img');
+  img.alt=thumb.alt;img.onerror=()=>{img.onerror=null;img.src=thumb.src};img.src=a.href;
+});
+return{files,full,sheet};
 })();

@@ -248,3 +248,21 @@ body.rsvp-guest #nav{display:none}
 .cropper .frame::after{content:"";position:absolute;inset:0;border-radius:50%;box-shadow:0 0 0 999px rgb(0 0 0/.45);border:2px solid var(--gold);pointer-events:none}
 .cropper input[type=range]{padding:0;background:none;border:0}
 .cropper .low{color:var(--red)}
+.side:is(a):hover,.side:is(a):focus-visible{color:var(--accent);text-decoration:underline}
+a.side{display:block;border-radius:10px}
+.acts.center{justify-content:center}
+.sheet{border:0;padding:16px;border-radius:20px;background:var(--card);color:var(--ink);width:min(430px,calc(100% - 24px));max-height:calc(100dvh - 32px)}
+.sheet::backdrop{background:#05070d8c;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.sheet[open]{animation:sheet-in .24s cubic-bezier(.2,.8,.2,1)}
+.sheet[open]::backdrop{animation:fade-in .24s}
+.sheet.closing{animation:sheet-in .2s ease-in reverse forwards}
+.sheet.closing::backdrop{animation:fade-in .2s reverse forwards}
+.sheet-x{position:sticky;top:0;z-index:1;float:inline-end;width:40px;height:40px;border-radius:50%;border:0;background:#05070db3;color:#fff;font-size:24px;line-height:1}
+.sheet.viewer{padding:0;background:none;width:auto;max-width:calc(100% - 24px);overflow:visible}
+.viewer img{display:block;max-width:100%;max-height:calc(100dvh - 48px);border-radius:18px}
+.viewer .sheet-x{position:absolute;top:8px;inset-inline-end:8px;float:none}
+.photo-edit h2{margin-top:0}
+.photo-edit .two{display:block}
+@keyframes sheet-in{from{opacity:0;transform:translateY(16px) scale(.94)}}
+@keyframes fade-in{from{opacity:0}}
+@media (prefers-reduced-motion:reduce){.sheet,.sheet::backdrop{animation:none!important}}

@@ -458,6 +458,29 @@ async unsquad(v){
   if(!compAdmin(D().team.get(team).competition_id))return ask(team,'remove',p,{});
   await ok(sb.from('squad_members').delete().eq('player_id',p).eq('team_id',team));
 },
+async photoedit(id){
+  const p=D().player.get(id),has=/^https:\/\//.test(p.photo_url||'');
+  const d=Photo.sheet(`<form data-af="playerphoto" data-id="${id}"><h2>${L('صورة ','Photo of ')}${esc(p.full_name)}</h2>
+  <div class="two"><label>${has?L('صورة تانية','Another photo'):L('اختار صورة','Choose a photo')}<input name="photo" type="file" accept="image/jpeg,image/png,image/webp"></label></div>
+  <p class="acts">${has?btn('recrop',id,L('عدّل الجزء الظاهر والتكبير','Adjust crop and zoom')):''}${has?btn('delphoto',id,L('احذف الصورة','Delete photo'),'danger'):''}</p>
+  <button class="btn wide">${L('احفظ','Save')}</button></form>`,'photo-edit',L('تعديل صورة اللاعب','Edit player photo'));
+  return false;
+},
+/* Loads the whole stored picture back into the cropper. */
+async recrop(id,el){
+  const url=D().player.get(id).photo_url,input=el.closest('form').elements.photo;
+  let blob;
+  for(const u of[Photo.full(url),url]){const r=await fetch(u).catch(()=>null);if(r?.ok){blob=await r.blob();break}}
+  if(!blob)throw new Stop(L('مقدرناش نفتح الصورة الحالية. ارفعها من جديد.','Could not open the current photo. Upload it again.'));
+  const box=new DataTransfer();box.items.add(new File([blob],'photo.jpg',{type:blob.type||'image/jpeg'}));
+  input.files=box.files;input.dispatchEvent(new Event('change',{bubbles:true}));
+  return false;
+},
+async delphoto(id,el){
+  if(!confirm(L('تحذف صورة اللاعب؟','Delete this photo?')))return false;
+  await save('players',D().player.get(id),{photo_url:null});
+  el.closest('dialog').shut();
+},
 async squadview(v){store.set('squadview',v);A.render();return false},
 async squadcancel(id){await ok(sb.rpc('cancel_squad_request',{p_id:id}))},
 async squadreview(v){
@@ -519,6 +542,12 @@ async match(x,id){
 async brand(x){
   const logo_url=await uploadLogo(x.logo,'brand/logo');
   await ok(sb.from('site_settings').update({logo_url,updated_at:new Date().toISOString()}).eq('id',true).select().single());
+},
+async playerphoto(x,id,f){
+  if(!x.photo?.size)throw new Stop(L('اختار صورة أو عدّل الحالية الأول.','Choose or adjust a photo first.'));
+  const team=D().squad_members.find(s=>s.player_id===id)?.team_id;
+  await save('players',D().player.get(id),{photo_url:await uploadPhoto(f.elements.photo,`teams/${team}/${id}`)});
+  f.closest('dialog').shut();
 },
 async teamstaff(x,id){await ok(sb.rpc('set_team_staff',{p_team:id,p_head:x.head,p_assistant:x.assistant}))},
 async teamlogo(x,id){await save('teams',D().team.get(id),{logo_url:await uploadLogo(x.logo,`teams/${id}/logo`)})},
