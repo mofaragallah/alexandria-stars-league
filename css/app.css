@@ -62,7 +62,7 @@ h2::before{content:"";width:4px;height:18px;background:var(--gold);border-radius
 .tbl svg.i{width:11px;height:11px}.up{color:var(--accent)}.down{color:var(--red)}
 .row{display:flex;align-items:center;gap:10px;min-height:48px;padding:6px 0;border-bottom:1px solid var(--line)}
 .row:last-child{border:0}.row .grow{flex:1}.row b{font-variant-numeric:tabular-nums}
-.avatar{width:40px;height:40px;border-radius:50%;background:var(--navy);color:var(--gold);display:grid;place-items:center;font-weight:900;flex:none;object-fit:cover}
+.avatar{width:48px;height:48px;border-radius:50%;background:var(--navy);color:var(--gold);display:grid;place-items:center;font-weight:900;flex:none;object-fit:cover}
 .card-y,.card-r{width:11px;height:15px;border-radius:2px;background:var(--gold);flex:none;display:inline-block}.card-r{background:var(--red)}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:6px 18px;border-radius:12px;border:0;background:var(--accent);color:var(--on-accent);font-weight:700}
 .btn.ghost{background:var(--card);color:var(--ink);border:1px solid var(--line)}
@@ -239,3 +239,12 @@ body.rsvp-guest #nav{display:none}
 .sqgrid .pname{font-weight:700;overflow-wrap:anywhere}
 .sqgrid .prow[open],.sqgrid .empty{grid-column:1/-1}
 .seg>a[aria-current]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+
+.pphoto{display:flex;flex-direction:column;align-items:center;gap:4px;margin-bottom:10px}
+.pphoto img{width:min(300px,100%);max-height:380px;object-fit:contain;border-radius:18px;border:3px solid var(--gold);background:var(--card)}
+.cropper{margin-bottom:10px}
+.cropper .frame{position:relative;width:min(280px,100%);margin:0 auto 8px;overflow:hidden;border-radius:14px;line-height:0}
+.cropper canvas{width:100%;aspect-ratio:1;touch-action:none;cursor:grab;background:var(--bg)}
+.cropper .frame::after{content:"";position:absolute;inset:0;border-radius:50%;box-shadow:0 0 0 999px rgb(0 0 0/.45);border:2px solid var(--gold);pointer-events:none}
+.cropper input[type=range]{padding:0;background:none;border:0}
+.cropper .low{color:var(--red)}

@@ -98,6 +98,13 @@ async function upload(file,path){
   await ok(sb.storage.from('media').upload(name,blob,{contentType:'image/jpeg'}));
   return sb.storage.from('media').getPublicUrl(name).data.publicUrl;
 }
+/* A player photo: the full picture first, then the chosen square that photo_url points to. */
+async function uploadPhoto(input,path){
+  let f;try{f=await Photo.files(input)}catch{throw new Stop(L('مقدرناش نقرا الصورة. اختارها تاني.','Could not read the photo. Choose it again.'))}
+  const stem=`${path}-${Date.now()}`,put=(name,blob)=>ok(sb.storage.from('media').upload(name,blob,{contentType:'image/jpeg'}));
+  await put(`${stem}-full.jpg`,f.full);await put(`${stem}-crop.jpg`,f.crop);
+  return sb.storage.from('media').getPublicUrl(`${stem}-crop.jpg`).data.publicUrl;
+}
 /* PNG keeps a transparent background; 256px is plenty for a logo. */
 async function uploadLogo(file,path){
   let img;try{img=await createImageBitmap(file)}catch{throw new Stop(L('الملف ده مش صورة مقروءة.','This file is not a readable image.'))}
@@ -550,11 +557,11 @@ async player(x,id,f){
   if(!compAdmin(D().team.get(team).competition_id)){
     const data={name:x.full_name,shirt:x.shirt,position:x.position,birth_year:x.birth_year};
     const held=D().requests.find(q=>q.status==='pending'&&q.kind==='edit'&&q.player_id===id&&q.team_id===team)?.data.photo_url;
-    if(x.photo?.size)data.photo_url=await upload(x.photo,`teams/${team}/${id}`);else if(held)data.photo_url=held;
+    if(x.photo?.size)data.photo_url=await uploadPhoto(f.elements.photo,`teams/${team}/${id}`);else if(held)data.photo_url=held;
     return ask(team,'edit',id,data);
   }
   const patch={full_name:x.full_name.trim(),birth_year:by,name_confirmed:true,details_confirmed:by!=null};
-  if(x.photo?.size)patch.photo_url=await upload(x.photo,`teams/${team}/${id}`);
+  if(x.photo?.size)patch.photo_url=await uploadPhoto(f.elements.photo,`teams/${team}/${id}`);
   await save('players',p,patch);
   await ok(sb.from('squad_members').update({shirt_number:num(x.shirt),position:nul(x.position)}).eq('player_id',id).eq('team_id',team));
 },

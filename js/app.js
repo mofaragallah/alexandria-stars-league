@@ -179,7 +179,8 @@ player(id){
   const seen=new Set(D.matches.map(m=>m.id)),ev=D.match_events.filter(e=>e.player_id===id&&seen.has(e.match_id)),n=ty=>ev.filter(e=>ty.includes(e.type)).length;
   const ids=new Set([...ev.map(e=>e.match_id),...D.match_events.filter(e=>e.assist_player_id===id).map(e=>e.match_id)]);
   const info=[p.birth_year&&p.details_confirmed&&`${t('age')}: ${new Date().getFullYear()-p.birth_year}`,...sq.map(s=>[s.position&&`${t('position')}: ${s.position}`,s.shirt_number&&`${t('shirt')}: ${s.shirt_number}`].filter(Boolean).join('، '))].filter(Boolean);
-  return`<div class="box row">${avatar(id)}<span class="grow"><b>${esc(p.full_name)}</b><br>${sq.map(s=>`<a class="meta" href="#/team/${s.team_id}">${esc(tname(s.team_id))}</a>`).join(' ')}<br><span class="meta">${info.map(esc).join('، ')}</span></span></div>
+  const photo=url(p.photo_url);
+  return`${photo?`<a class="pphoto" href="${Photo.full(photo)}" target="_blank" rel="noopener"><img src="${photo}" alt="${esc(p.full_name)}"><span class="meta">${lang==='ar'?'اضغط تشوف الصورة كاملة':'Tap for the full photo'}</span></a>`:''}<div class="box row">${photo?'':avatar(id)}<span class="grow"><b>${esc(p.full_name)}</b><br>${sq.map(s=>`<a class="meta" href="#/team/${s.team_id}">${esc(tname(s.team_id))}</a>`).join(' ')}<br><span class="meta">${info.map(esc).join('، ')}</span></span></div>
   <div class="box">${[['goals',n(['goal','penalty'])],['assists',D.match_events.filter(e=>e.assist_player_id===id&&seen.has(e.match_id)).length],['yellows',n(['yellow'])],['reds',n(['red'])]].map(([k,v])=>`<div class="row"><span class="grow">${t(k)}</span><b>${v}</b></div>`).join('')}</div>
   <h2>${t('history')}</h2>${D.matches.filter(m=>ids.has(m.id)).map(m=>card(m)).join('')||empty('noData')}`;
 },
