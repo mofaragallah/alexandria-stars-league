@@ -1,0 +1,13 @@
+{
+  "appId": "com.alexandriastars.league",
+  "appName": "Alexandria Stars League",
+  "webDir": "www",
+  "server": {
+    "url": "https://alexandria-stars-league.vercel.app",
+    "cleartext": false,
+    "allowNavigation": [
+      "alexandria-stars-league.vercel.app",
+      "*.supabase.co"
+    ]
+  }
+}

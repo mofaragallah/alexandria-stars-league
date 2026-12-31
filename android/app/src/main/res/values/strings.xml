@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Alexandria Stars League</string>
+    <string name="title_activity_main">Alexandria Stars League</string>
+    <string name="package_name">com.alexandriastars.league</string>
+    <string name="custom_url_scheme">com.alexandriastars.league</string>
+</resources>
