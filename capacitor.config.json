@@ -1,6 +1,6 @@
 {
   "appId": "com.alexandriastars.league",
-  "appName": "Alexandria Stars League",
+  "appName": "دوري نجوم الإسكندرية للهواة",
   "webDir": "www",
   "server": {
     "url": "https://www.alex-league.xyz",
@@ -9,5 +9,14 @@
       "www.alex-league.xyz",
       "*.supabase.co"
     ]
+  },
+  "plugins": {
+    "PushNotifications": {
+      "presentationOptions": [
+        "badge",
+        "sound",
+        "alert"
+      ]
+    }
   }
 }
