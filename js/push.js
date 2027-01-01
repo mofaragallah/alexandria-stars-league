@@ -14,7 +14,8 @@ const save=async()=>{
   if(!(await P.PushSupport.isAvailable()).available)return;
   await push.addListener('registration',t=>{token=t.value;save()});
   await push.addListener('registrationError',e=>console.warn('push registration',e.error));
-  await push.addListener('pushNotificationReceived',n=>console.log('push received',n.title));
+  // A push that arrives while the app is open updates the unread badge at once.
+  await push.addListener('pushNotificationReceived',()=>window.Account.refresh());
   await push.addListener('pushNotificationActionPerformed',a=>{
     const route=a.notification?.data?.route;
     if(typeof route==='string'&&route.startsWith('#/'))location.hash=route;

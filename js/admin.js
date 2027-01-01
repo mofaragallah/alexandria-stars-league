@@ -384,7 +384,7 @@ standings(comp){
 },
 broadcast(){
   if(!owner())return denied();
-  return head(L('إشعار عام','Broadcast'))+`<form class="box" data-af="broadcast"><p class="meta">${L('بيظهر جوه التطبيق لكل اللي عامل حساب.','Shown in the app to signed-in users.')}</p>${field(L('العنوان','Title'),'title','','required maxlength="80"')}<label>${L('النص','Body')}<textarea name="body" rows="3" maxlength="300" required></textarea></label><button class="btn">${L('ابعت','Send')}</button></form>`;
+  return head(L('إشعار عام','Broadcast'))+`<form class="box" data-af="broadcast"><p class="meta">${L('بيظهر جوه التطبيق لكل اللي عامل حساب، وبيوصل إشعار للموبايلات المسجلة.','Shown in the app to signed-in users, and pushed to registered phones.')}</p>${field(L('العنوان','Title'),'title','','required maxlength="80"')}<label>${L('النص','Body')}<textarea name="body" rows="3" maxlength="300" required></textarea></label><button class="btn">${L('ابعت','Send')}</button></form>`;
 }};
 const denied=()=>head(L('مش متاح','Not available'))+`<p class="box empty">${L('الصفحة دي محتاجة صلاحية.','This page needs permission.')}</p>`;
 const matchRow=m=>`<a class="row" href="#/admin/match/${m.id}"><span class="grow"><b>${esc(tname(m.home_team_id))} × ${esc(tname(m.away_team_id))}</b><br><span class="meta">${esc(A.fmtDay(A.day(m)))}، ${A.t('st_'+m.status)}</span></span><b dir="ltr">${m.status==='finished'||m.status==='live'?`${m.home_score??0} - ${m.away_score??0}`:''}</b></a>`;
@@ -641,8 +641,19 @@ async standings(x,comp,f){
   if(snap)await save('standings_snapshots',snap,{rows,as_of:A.today()});
   else await ok(sb.from('standings_snapshots').insert({competition_id:comp,rows,as_of:A.today(),is_override:true,active:true}));
 },
-async broadcast(x){
-  await ok(sb.from('notifications').insert({kind:'broadcast',title:x.title.trim(),body:x.body.trim(),dedupe_key:`bc:${A.today()}:${x.title.trim()}:${x.body.trim()}`}));
+/* Logs the send in notifications first (RLS: owner only), then pushes it to the phones through send-push. */
+async broadcast(x,id,f){
+  const title=x.title.trim(),body=x.body.trim();
+  if(!title||!body)throw new Stop(L('اكتب العنوان والنص.','Enter a title and a message.'));
+  if(!confirm(L(`تبعت «${title}» للكل، ومعاه إشعار على الموبايلات؟`,`Send "${title}" to everyone, with a phone notification?`)))return false;
+  await ok(sb.from('notifications').insert({kind:'broadcast',title,body}));
+  f.reset();window.Account.refresh();
+  let res;
+  try{res=await sb.functions.invoke('send-push',{body:{title,body,type:'broadcast'}})}catch(e){res={error:e}}
+  const{data,error}=res;
+  if(error){console.error(error);A.say(L('اتسجل وظاهر في التطبيق، بس إشعار الموبايل ما اتبعتش. متبعتوش تاني قبل ما تتأكد.','Saved and shown in the app, but the phone notification was not sent.'),8000)}
+  else A.say(data.total?L(`اتسجل، وإشعار الموبايل اتبعت لـ ${data.sent} من ${data.total} جهاز.`,`Saved. Pushed to ${data.sent} of ${data.total} devices.`):L('اتسجل. مفيش موبايلات مسجلة للإشعارات.','Saved. No phones are registered for notifications.'),6000);
+  return false;
 }};
 
 async function run(fn,el){
