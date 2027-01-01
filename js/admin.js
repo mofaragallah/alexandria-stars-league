@@ -180,7 +180,7 @@ home(){
   const tiles=[['matches','cal',L('الماتشات','Matches'),staff()],['squads','user',L('القوايم والفرق','Squads & teams'),true],['lineups','table',L('التشكيلات','Lineups'),true],
     ['news','news',L('الأخبار','News'),staff()],['regs','plus',L('طلبات التسجيل','Registrations'),staff()],['standings','chart',L('الترتيب الرسمي','Official table'),staff()],
     ['requests','user',L('طلبات القوايم','Squad requests')+(waitingRequests().length?` (${waitingRequests().length})`:''),staff()],
-    ['comps','star',L('البطولات والقواعد','Competitions'),staff()],['roles','user',L('الصلاحيات','Roles'),owner()],['broadcast','bell',L('إشعار عام','Broadcast'),owner()],['brand','star',L('لوجو الموقع','Site logo'),owner()]].filter(x=>x[3]);
+    ['comps','star',L('البطولات والقواعد','Competitions'),staff()],['roles','user',L('الصلاحيات','Roles'),owner()],['broadcast','bell',L('إشعار عام','Broadcast'),owner()],['brand','star',L('لوجو الموقع','Site logo'),owner()],['push','bell',L('إشعارات الموبايل','Push notifications'),owner()]].filter(x=>x[3]);
   const todo=waitingRequests().length||waiting.length||late.length;
   return`${todo?`<h2>${L('محتاج منك','Waiting for you')}</h2>`:''}
   ${waitingRequests().length?`<div class="box"><a class="row" href="#/admin/requests"><span class="grow">${L('طلبات تعديل القوايم','Squad change requests')}</span><span class="tag">${waitingRequests().length}</span>${icon('next','flip')}</a></div>`:''}
@@ -384,15 +384,43 @@ standings(comp){
 },
 broadcast(){
   if(!owner())return denied();
-  return head(L('إشعار عام','Broadcast'))+`<form class="box" data-af="broadcast"><p class="meta">${L('بيظهر جوه التطبيق لكل اللي عامل حساب، وبيوصل إشعار للموبايلات المسجلة.','Shown in the app to signed-in users, and pushed to registered phones.')}</p>${field(L('العنوان','Title'),'title','','required maxlength="80"')}<label>${L('النص','Body')}<textarea name="body" rows="3" maxlength="300" required></textarea></label><button class="btn">${L('ابعت','Send')}</button></form>`;
+  return head(L('إشعار عام','Broadcast'))+`<form class="box" data-af="broadcast"><p class="meta">${L('بيظهر جوه التطبيق لكل اللي عامل حساب، وبيوصل للموبايلات لو مفعّل من «إشعارات الموبايل».','Shown in the app to signed-in users, and pushed to phones when enabled under Push notifications.')}</p>${field(L('العنوان','Title'),'title','','required maxlength="80"')}<label>${L('النص','Body')}<textarea name="body" rows="3" maxlength="300" required></textarea></label><button class="btn">${L('ابعت','Send')}</button></form>`;
+},
+push(){
+  if(!owner())return denied();
+  return head(L('إشعارات الموبايل','Push notifications'))+`<p class="meta">${L('الحدث المقفول مش هيوصل للموبايل، بس هيفضل ظاهر في الإشعارات جوه التطبيق.','A switched-off event sends no phone notification but still appears in the app.')}</p><div class="box" data-load="push"><p class="empty">${L('بنحمّل…','Loading…')}</p></div>`;
 }};
 const denied=()=>head(L('مش متاح','Not available'))+`<p class="box empty">${L('الصفحة دي محتاجة صلاحية.','This page needs permission.')}</p>`;
 const matchRow=m=>`<a class="row" href="#/admin/match/${m.id}"><span class="grow"><b>${esc(tname(m.home_team_id))} × ${esc(tname(m.away_team_id))}</b><br><span class="meta">${esc(A.fmtDay(A.day(m)))}، ${A.t('st_'+m.status)}</span></span><b dir="ltr">${m.status==='finished'||m.status==='live'?`${m.home_score??0} - ${m.away_score??0}`:''}</b></a>`;
 const playerOpts=team=>opt('','-')+roster(team).map(s=>opt(s.player_id,pn(s.player_id))).join('');
 const liveMinute=m=>m.status==='live'&&m.live_started_at?Math.min(200,Math.floor((Date.now()-Date.parse(m.live_started_at))/6e4)+1):'';
 
+/* Every kind of notification the system creates, in the order the switches are listed. */
+const PUSH_EVENTS=[
+  ['broadcast','إشعار عام (بث)','Broadcast'],
+  ['match_scheduled','ماتش جديد','New match'],
+  ['match_changed','تعديل ميعاد أو ملعب ماتش','Match time or venue changed'],
+  ['match_postponed','تأجيل ماتش','Match postponed'],
+  ['match_cancelled','إلغاء ماتش','Match cancelled'],
+  ['match_result','نتيجة ماتش','Match result'],
+  ['suspension','إيقاف لاعب','Player suspended'],
+  ['restore','انتهاء إيقاف لاعب','Suspension served'],
+  ['lineup_submitted','تشكيل مستني المراجعة','Lineup submitted'],
+  ['lineup_approved','اعتماد تشكيل','Lineup approved'],
+  ['lineup_rejected','رفض تشكيل','Lineup rejected'],
+  ['lineup_reopened','فتح تشكيل من تاني','Lineup reopened'],
+  ['registration_new','طلب تسجيل فريق جديد','New team registration'],
+  ['squad_submitted','طلب قايمة جديد (إضافة أو تعديل أو حذف لاعب)','New squad request'],
+  ['squad_request','قبول أو رفض طلب القايمة','Squad request reviewed']];
+
 /* ---------- async parts ---------- */
 async function after(){
+  const push=document.querySelector('[data-load="push"]');
+  if(push){
+    const{data,error}=await sb.from('push_settings').select('kind,enabled');
+    const on=new Map((data||[]).map(r=>[r.kind,r.enabled]));
+    push.innerHTML=error?`<p class="empty">${esc(error.message)}</p>`:PUSH_EVENTS.filter(([k])=>on.has(k)).map(([k,ar,en])=>`<div class="row"><button type="button" class="switch" role="switch" aria-checked="${on.get(k)}" data-a="pushset" data-v="${k}"><i></i>${L(ar,en)}</button></div>`).join('');
+  }
   const regs=document.querySelector('[data-load="regs"]');
   if(regs){
     const{data,error}=await sb.from('registrations').select('*').order('created_at',{ascending:false}).limit(100);
@@ -422,6 +450,12 @@ async function after(){
 
 /* ---------- actions ---------- */
 const actions={
+async pushset(v,b){
+  const enabled=b.getAttribute('aria-checked')!=='true';
+  await ok(sb.from('push_settings').update({enabled,updated_at:new Date().toISOString()}).eq('kind',v).select().single());
+  b.setAttribute('aria-checked',enabled);A.say(L('اتحفظ','Saved'),1500);
+  return false;
+},
 async preview(v){A.preview=v==='1';location.hash='#/matches';A.render()},
 async status(v){
   const[s,id]=v.split('~'),m=D().matches.find(x=>x.id===id);
@@ -641,18 +675,16 @@ async standings(x,comp,f){
   if(snap)await save('standings_snapshots',snap,{rows,as_of:A.today()});
   else await ok(sb.from('standings_snapshots').insert({competition_id:comp,rows,as_of:A.today(),is_override:true,active:true}));
 },
-/* Logs the send in notifications first (RLS: owner only), then pushes it to the phones through send-push. */
+/* One row in notifications per send; the database pushes it when «broadcast» is switched on. */
 async broadcast(x,id,f){
   const title=x.title.trim(),body=x.body.trim();
   if(!title||!body)throw new Stop(L('اكتب العنوان والنص.','Enter a title and a message.'));
-  if(!confirm(L(`تبعت «${title}» للكل، ومعاه إشعار على الموبايلات؟`,`Send "${title}" to everyone, with a phone notification?`)))return false;
+  if(!confirm(L(`تبعت «${title}» للكل؟`,`Send "${title}" to everyone?`)))return false;
   await ok(sb.from('notifications').insert({kind:'broadcast',title,body}));
   f.reset();window.Account.refresh();
-  let res;
-  try{res=await sb.functions.invoke('send-push',{body:{title,body,type:'broadcast'}})}catch(e){res={error:e}}
-  const{data,error}=res;
-  if(error){console.error(error);A.say(L('اتسجل وظاهر في التطبيق، بس إشعار الموبايل ما اتبعتش. متبعتوش تاني قبل ما تتأكد.','Saved and shown in the app, but the phone notification was not sent.'),8000)}
-  else A.say(data.total?L(`اتسجل، وإشعار الموبايل اتبعت لـ ${data.sent} من ${data.total} جهاز.`,`Saved. Pushed to ${data.sent} of ${data.total} devices.`):L('اتسجل. مفيش موبايلات مسجلة للإشعارات.','Saved. No phones are registered for notifications.'),6000);
+  const{data}=await sb.from('push_settings').select('enabled').eq('kind','broadcast').maybeSingle();
+  A.say(data?.enabled===false?L('اتسجل وظاهر في التطبيق. إشعار الموبايل مقفول من «إشعارات الموبايل».','Saved and shown in the app. The phone notification is switched off.')
+    :L('اتسجل، وإشعار الموبايل في الطريق.','Saved. The phone notification is on its way.'),6000);
   return false;
 }};
 
