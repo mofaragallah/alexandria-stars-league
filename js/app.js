@@ -59,7 +59,7 @@ function scorers(m,team){
     const n=pname(e);if(!g.has(n))g.set(n,{c:0,mins:[]});const x=g.get(n);x.c++;if(e.minute!=null)x.mins.push(e.minute)}
   return[...g].map(([n,x])=>`<div>${esc(n)}${x.mins.length?` <span dir="ltr">${x.mins.map(v=>v+'′').join(' ')}</span>`:x.c>1?` <span dir="ltr">×${x.c}</span>`:''}</div>`).join('');
 }
-function minute(m){if(m.status!=='live'||!m.live_started_at)return'';const n=Math.floor((Date.now()-Date.parse(m.live_started_at))/6e4)+1;return n>0&&n<200?` ${n}′`:''}
+function minute(m){if(m.status==='live'&&m.live_paused_minute!=null)return lang==='ar'?' استراحة':' HT';if(m.status!=='live'||!m.live_started_at)return'';const n=Math.floor((Date.now()-Date.parse(m.live_started_at))/6e4)+1;return n>0&&n<200?` ${n}′`:''}
 /* A card that is not itself a link lets each team open its own page. */
 const side=(id,inCard)=>inCard?`<div class="side">${tlogo(id)}${esc(tname(id))}</div>`:`<a class="side" href="#/team/${id}">${tlogo(id)}${esc(tname(id))}</a>`;
 function card(m,link=true){
@@ -160,7 +160,7 @@ match(id){
   const lineup=team=>{const l=D.lineups.find(x=>x.match_id===id&&x.team_id===team&&x.status==='approved');
     return`<div class="box"><b>${esc(tname(team))}</b>${l?D.lineup_players.filter(p=>p.lineup_id===l.id).sort((a,b)=>b.is_starter-a.is_starter).map(p=>`<a class="row" href="#/player/${p.player_id}"><span class="grow">${esc(D.player.get(p.player_id)?.full_name)}</span><span class="meta">${t(p.is_starter?'starters':'subs')}</span></a>`).join(''):`<p class="meta">${t('noLineup')}</p>`}</div>`};
   const count=(team,types)=>ev.filter(e=>e.team_id===team&&types.includes(e.type)).length;
-  return card(m,false)+(isStaff()&&roles.some(r=>r.role==='owner'||r.competition_id===m.competition_id)?`<a class="btn ghost" href="#/admin/match/${m.id}">${t('edit')}</a> `:'')+links+`<h2>${t('timeline')}</h2><div class="box">${timeline}</div><h2>${t('lineups')}</h2>${lineup(m.home_team_id)}${lineup(m.away_team_id)}
+  return card(m,false)+(window.LiveOps?.button(m)||'')+(isStaff()&&roles.some(r=>r.role==='owner'||r.competition_id===m.competition_id)?`<a class="btn ghost" href="#/admin/match/${m.id}">${t('edit')}</a> `:'')+links+`<h2>${t('timeline')}</h2><div class="box">${timeline}</div><h2>${t('lineups')}</h2>${lineup(m.home_team_id)}${lineup(m.away_team_id)}
   <h2>${t('mstats')}</h2><div class="box">${[['goals',['goal','penalty','own_goal']],['yellows',['yellow']],['reds',['red']]].map(([k,ty])=>`<div class="row"><b>${count(m.home_team_id,ty)}</b><span class="grow" style="text-align:center">${t(k)}</span><b>${count(m.away_team_id,ty)}</b></div>`).join('')}</div>
   <p class="meta"><a href="#/team/${m.home_team_id}">${esc(tname(m.home_team_id))}</a> / <a href="#/team/${m.away_team_id}">${esc(tname(m.away_team_id))}</a></p>`;
 },

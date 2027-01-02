@@ -186,7 +186,7 @@ home(){
   ${waitingRequests().length?`<div class="box"><a class="row" href="#/admin/requests"><span class="grow">${L('طلبات تعديل القوايم','Squad change requests')}</span><span class="tag">${waitingRequests().length}</span>${icon('next','flip')}</a></div>`:''}
   ${waiting.length?`<h2>${L('تشكيلات مستنية المراجعة','Lineups to review')}</h2><div class="box">${waiting.map(l=>`<a class="row" href="#/admin/lineup/${l.match_id}~${l.team_id}"><span class="grow">${esc(tname(l.team_id))}</span>${icon('next','flip')}</a>`).join('')}</div>`:''}
   ${late.length?`<h2>${L('ماتشات فات ميعادها من غير نتيجة','Past matches with no result')}</h2><div class="box">${late.map(matchRow).join('')}</div>`:''}
-  <h2>${L('أدوات الإدارة','Admin tools')}</h2><div class="tiles">${tiles.map(([k,i,l])=>`<a class="box tile" href="#/admin/${k}">${icon(i)}<span>${l}</span></a>`).join('')}<a class="box tile" href="assistant.html">${icon('chat')}<span>${L('المساعد الذكي','Smart assistant')}</span></a></div>
+  <h2>${L('أدوات الإدارة','Admin tools')}</h2><div class="tiles"><a class="box tile" href="#/live">${icon('play')}<span>${L('اللايف','Live')}</span></a>${tiles.map(([k,i,l])=>`<a class="box tile" href="#/admin/${k}">${icon(i)}<span>${l}</span></a>`).join('')}<a class="box tile" href="assistant.html">${icon('chat')}<span>${L('المساعد الذكي','Smart assistant')}</span></a></div>
   <div class="box">${btn('preview','1',L('شوف الموقع كزائر','Preview as guest'))}</div>`;
 },
 matches(){
