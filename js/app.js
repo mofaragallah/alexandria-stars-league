@@ -325,8 +325,12 @@ window.App={sb,esc,icon,store,card,day,fmtDay,say,render,t,
   get preview(){return preview},set preview(v){preview=v}};
 async function boot(){
   render();$('#main').innerHTML='<div class="box empty" aria-busy="true">…</div>';
-  try{await Auth.guard(sb,saved);await Auth.limit(load(),20000);render();sb.auth.onAuthStateChange((_,s)=>setTimeout(()=>session(s),0))}
-  catch(err){console.error(err);$('#main').innerHTML=`<div class="box empty">${t('loadFail')}<p><button class="btn" id="retry">${t('retry')}</button></p></div>`;$('#retry').onclick=boot}
+  try{await Auth.guard(sb,saved);
+    // A saved sign-in is applied before the first screen, so the sign-in form never flashes.
+    const s=(await sb.auth.getSession()).data.session;
+    if(s)await Auth.limit(session(s),20000);else{await Auth.limit(load(),20000);render()}
+    sb.auth.onAuthStateChange((_,s)=>setTimeout(()=>session(s),0))}
+  catch(err){console.error(err);uid=undefined;$('#main').innerHTML=`<div class="box empty">${t('loadFail')}<p><button class="btn" id="retry">${t('retry')}</button></p></div>`;$('#retry').onclick=boot}
 }
 document.addEventListener('DOMContentLoaded',boot);
 // Refresh while a match is live, without interrupting typing.
