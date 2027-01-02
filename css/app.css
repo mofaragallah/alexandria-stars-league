@@ -282,3 +282,7 @@ a.side{display:block;border-radius:10px}
 .lcard.goal{border-color:#1a9e57}.lcard.yellow{border-color:#e0a800}.lcard.red.big{min-height:96px}
 .lscore{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;text-align:center;gap:8px}
 .lscore b{font-size:2em}.lscore small{grid-column:1/-1}
+.ask{border:0;border-radius:16px;padding:20px;max-width:340px;width:90%}
+.ask::backdrop{background:rgba(0,0,0,.6)}
+.ask .btn{display:block;width:100%;margin:8px 0}
+.ask label{display:block;margin:8px 0}.ask select,.ask input{display:block;width:100%}
