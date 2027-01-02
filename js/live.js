@@ -23,7 +23,7 @@ function wizard(m){
   if(s.at==='ask')return head('فيه أسيست؟',btn('ask','1','أيوه','big')+btn('ask','','لأ','big'));
   return head('مين صاحب الأسيست؟',pick(s.team,'assist',s.player));
 }
-const timing=m=>`<div class="lgrid">${btn('now','','دلوقتي',S.other?'':'on')}${btn('other','','دقيقة تانية',S.other?'on':'')}</div>${S.other?`<label>الدقيقة<input id="lmin" type="number" min="0" max="200" inputmode="numeric" value="${S.step.minute}"></label>`:''}`;
+const timing=m=>`${S.other&&m.live_half===2?`<div class="lgrid">${[1,2].map(h=>btn('half',h,h===1?'الشوط الأول':'الشوط التاني',(S.step.half||2)===h?'on':'')).join('')}</div>`:''}<div class="lgrid">${btn('now','','دلوقتي',S.other?'':'on')}${btn('other','','دقيقة تانية',S.other?'on':'')}</div>${S.other?`<label>الدقيقة<input id="lmin" type="number" min="0" max="200" inputmode="numeric" value="${S.step.minute}"></label>`:''}`;
 
 function screen(m){
   const live=m.status==='live',paused=m.live_paused_minute!=null;
@@ -31,7 +31,7 @@ function screen(m){
   if(m.status==='scheduled'||m.status==='postponed')h+=btn('phase','start','ابدأ الماتش','red');
   if(live){
     h+=S.step?wizard(m):`<div class="lgrid">${['goal','yellow','red'].map(t=>btn('event',t,NAME[t],'big '+t)).join('')}</div><div class="lgrid">${paused?btn('phase','resume','ابدأ الشوط التاني'):m.live_half===2?btn('phase','finish','إنهاء الماتش'):btn('phase','half','إنهاء الشوط الأول')}</div>`;
-    h+=`<h2>الأحداث</h2><div class="box">${[...events(m)].reverse().map(e=>`<div class="row"><b>${e.minute??'-'}′ ${e.half===2?'ش2':'ش1'}</b><span class="grow">${NAME[e.type]}، ${esc(tn(e.team_id))}<br>${esc(pn(e.player_id))||'<em>ناقص بيانات</em>'}${e.assist_player_id?`، أسيست ${esc(pn(e.assist_player_id))}`:''}</span>${btn('edit',e.id,'عدّل','small')}${btn('del',e.id,'امسح','small')}</div>`).join('')||'<p>لسه مفيش أحداث</p>'}</div>`;
+    h+=`<h2>الأحداث</h2><div class="box">${[...events(m)].reverse().map(e=>`<div class="row"><b>${e.minute??'-'}′ <br><small>${e.half===2?'الشوط التاني':'الشوط الأول'}</small></b><span class="grow">${NAME[e.type]}، ${esc(tn(e.team_id))}<br>${esc(pn(e.player_id))||'<em>ناقص بيانات</em>'}${e.assist_player_id?`، أسيست ${esc(pn(e.assist_player_id))}`:''}</span>${btn('edit',e.id,'عدّل','small')}${btn('del',e.id,'امسح','small')}</div>`).join('')||'<p>لسه مفيش أحداث</p>'}</div>`;
   }
   if(admin(m))h+=`<h2>مين يدير الماتش</h2><div class="box">${(S.opsFor===m.id&&S.ops||[]).map(o=>`<div class="row"><span class="grow" dir="ltr">${esc(o.email)}</span>${btn('unassign',o.user_id,'شيل','small')}</div>`).join('')}<label>إيميل الحساب<input id="lmail" type="email" dir="ltr"></label>${btn('assign','','عيّنه','small')}</div>`;
   return h;
@@ -45,8 +45,8 @@ App.views.live=id=>{
 };
 async function rpc(fn,args){const{data,error}=await sb.rpc(fn,args);if(error){say(error.code==='42501'?'معندكش صلاحية':error.message);throw error}return data}
 async function ops(id,extra){S.ops=await rpc('live_operator',{p_match:id,...extra});App.render()}
-const write=(m,e,del)=>rpc('live_event',{p_match:m.id,p_id:e.id||null,p_team:e.team,p_type:e.type,p_player:e.player||null,p_assist:e.assist||null,p_minute:e.minute,p_delete:!!del});
-const fromRow=e=>({id:e.id,team:e.team_id,type:e.type,player:e.player_id,assist:e.assist_player_id,minute:e.minute});
+const write=(m,e,del)=>rpc('live_event',{p_match:m.id,p_id:e.id||null,p_team:e.team,p_type:e.type,p_player:e.player||null,p_assist:e.assist||null,p_minute:e.minute,p_delete:!!del,p_half:e.half||null});
+const fromRow=e=>({id:e.id,team:e.team_id,type:e.type,player:e.player_id,assist:e.assist_player_id,minute:e.minute,half:e.half});
 async function tap(act,v,m){
   let s=S.step;
   if(act==='phase'){if(v==='finish'&&!confirm('تنهي الماتش؟'))return;await rpc('live_phase',{p_match:m.id,p_action:v});S.step=null;return App.reload()}
@@ -54,14 +54,15 @@ async function tap(act,v,m){
   if(act==='unassign')return ops(m.id,{p_remove:v});
   if(act==='event'){S.other=false;S.step={type:v,minute:now(m)};return}
   if(act==='cancel'||act==='later'){S.step=null;return}
-  if(act==='now'){S.other=false;s.minute=now(m);return}
+  if(act==='half'){s.half=+v;return}
+  if(act==='now'){S.other=false;s.half=null;s.minute=now(m);return}
   if(act==='other'){S.other=true;return}
   if(act==='edit'){const e=fromRow(events(m).find(x=>x.id===v));S.step={...e,player:null,assist:null,at:isGoal(e.type)?'type':'player'};return}
   if(act==='del'){if(!confirm('تمسح الحدث؟'))return;await write(m,fromRow(events(m).find(x=>x.id===v)),true);return App.reload()}
   if(act==='team'){
     s.team=v;
     if(!isGoal(s.type)){s.at='player';return}
-    if(events(m).some(e=>isGoal(e.type)&&e.team_id===v&&e.half===(m.live_half||1)&&Math.abs((e.minute??-9)-s.minute)<1)&&!confirm('فيه هدف متسجل لنفس الفريق في نفس الدقيقة. تسجل تاني؟')){S.step=null;return}
+    if(events(m).some(e=>isGoal(e.type)&&e.team_id===v&&e.half===(s.half||m.live_half)&&Math.abs((e.minute??-9)-s.minute)<1)&&!confirm('فيه هدف متسجل لنفس الفريق في نفس الدقيقة. تسجل تاني؟')){S.step=null;return}
     s.id=await write(m,s);s.at='type';say('الهدف اتسجل',1500);return App.reload();
   }
   if(act==='type'){s.type=v;s.assist=null;s.at='player';await write(m,s);return App.reload()}

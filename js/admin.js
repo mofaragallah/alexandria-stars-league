@@ -218,7 +218,7 @@ match(id){
   const ev=D().events.get(m.id)||[];
   return head(esc(tname(m.home_team_id))+' × '+esc(tname(m.away_team_id)),'#/admin/matches')+A.card(m,false)+
   `<div class="acts">${acts.map(([v,l,c])=>btn('status',v+'~'+m.id,l,c)).join('')}</div>
-  <h2>${L('أحداث الماتش','Events')}</h2><div class="box">${ev.map(e=>`<div class="row"><b dir="ltr">${e.minute!=null?e.minute+'′':'-'}</b><span class="grow">${TYPES()[e.type]}: ${esc(pn(e.player_id)||'-')}<br><span class="meta">${esc(tname(e.team_id))}${e.assist_player_id?'، '+L('صناعة ','assist ')+esc(pn(e.assist_player_id)):''}</span></span>${btn('delevent',e.id,L('امسح','Delete'),'danger small')}</div>`).join('')||`<p class="empty">${L('مفيش أحداث','No events yet')}</p>`}</div>
+  <h2>${L('أحداث الماتش','Events')}</h2><div class="box">${ev.map(e=>`<div class="row"><b>${e.minute!=null?e.minute+'′':'-'}${m.status==='live'||m.live_half===2?`<br><small>${e.half===2?L('الشوط التاني','2nd half'):L('الشوط الأول','1st half')}</small>`:''}</b><span class="grow">${TYPES()[e.type]}: ${esc(pn(e.player_id)||'-')}<br><span class="meta">${esc(tname(e.team_id))}${e.assist_player_id?'، '+L('صناعة ','assist ')+esc(pn(e.assist_player_id)):''}</span></span>${btn('delevent',e.id,L('امسح','Delete'),'danger small')}</div>`).join('')||`<p class="empty">${L('مفيش أحداث','No events yet')}</p>`}</div>
   <form class="box" data-af="event" data-id="${m.id}">
   <label>${L('اكتب أو قول اللي حصل','Type or say what happened')}<input name="text" placeholder="${L('هدف حوده ميسي دقيقة 12 صناعة اللمبي','goal, player, minute 12')}"></label>
   <div class="acts">${window.SpeechRecognition||window.webkitSpeechRecognition?btn('voice',m.id,L('سجّل بصوتك','Voice')):''}${btn('analyse',m.id,L('حلّل الجملة','Fill fields'))}</div>
@@ -227,7 +227,8 @@ match(id){
   <label>${L('اللاعب','Player')}<select name="player">${playerOpts(m.home_team_id)}</select></label>
   <label>${L('أو اسم جديد','Or a new name')}<input name="newname" maxlength="60"></label>
   <label>${L('صناعة','Assist')}<select name="assist">${playerOpts(m.home_team_id)}</select></label>
-  ${field(L('الدقيقة','Minute'),'minute',liveMinute(m),'type="number" min="0" max="200" inputmode="numeric"')}</div>
+  <label>${L('الشوط','Half')}<select name="half"><option value="1">${L('الأول','First')}</option><option value="2" ${m.live_half===2?'selected':''}>${L('التاني','Second')}</option></select></label>
+   ${field(L('الدقيقة','Minute'),'minute',liveMinute(m),'type="number" min="0" max="200" inputmode="numeric"')}</div>
   <button class="btn">${L('ضيف الحدث','Add event')}</button></form>
   <h2>${L('التشكيل','Lineups')}</h2><div class="box">${[m.home_team_id,m.away_team_id].map(t=>`<a class="row" href="#/admin/lineup/${m.id}~${t}"><span class="grow">${esc(tname(t))}</span><span class="meta">${STATUS()[D().lineups.find(l=>l.match_id===m.id&&l.team_id===t)?.status]||L('مفيش','None')}</span></a>`).join('')}</div>`+details;
 },
@@ -599,12 +600,12 @@ async event(x,id){
     // Yellow and red go in one insert, so both are saved or neither; a player already sent off is refused.
     const sent=await ok(sb.from('match_events').select('id').eq('match_id',id).eq('player_id',player).eq('type','red'));
     if(sent.length)throw new Stop(L('اللاعب ده متسجل له طرد في الماتش قبل كده.','This player is already sent off in this match.'));
-    const card={match_id:id,team_id:x.team,player_id:player,minute:num(x.minute)};
+    const card={match_id:id,team_id:x.team,player_id:player,minute:num(x.minute),half:num(x.half)||1};
     await ok(sb.from('match_events').insert([{...card,type:'yellow'},{...card,type:'red'}]));
     return;
   }
   const goal=['goal','penalty'].includes(x.type);
-  await ok(sb.from('match_events').insert({match_id:id,team_id:x.team,type:x.type,player_id:player,assist_player_id:goal&&x.assist&&x.assist!==player?x.assist:null,minute:num(x.minute)}));
+  await ok(sb.from('match_events').insert({match_id:id,team_id:x.team,type:x.type,player_id:player,assist_player_id:goal&&x.assist&&x.assist!==player?x.assist:null,minute:num(x.minute),half:num(x.half)||1}));
 },
 async team(x,id){
   if(id)await save('teams',D().team.get(id),{name_ar:x.name_ar.trim(),name_en:nul(x.name_en.trim())});
