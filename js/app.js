@@ -61,7 +61,7 @@ function scorers(m,team){
 }
 const halfName=h=>h===2?(lang==='ar'?'الشوط التاني':'2nd half'):(lang==='ar'?'الشوط الأول':'1st half');
   const hasHalves=m=>m.status==='live'||m.live_half===2;
-  function minute(m){if(m.status==='live'&&m.live_paused_minute!=null)return lang==='ar'?' بين الشوطين':' HT';if(m.status!=='live'||!m.live_started_at)return'';const n=Math.floor((Date.now()-Date.parse(m.live_started_at))/6e4)+1;return n>0&&n<200?`<br><b>${halfName(m.live_half)}</b> ${n}′`:''}
+  function minute(m){if(m.status==='live'&&m.live_paused_minute!=null)return `<br><b>${lang==='ar'?'بين الشوطين':'Half time'}</b>`;if(m.status!=='live'||!m.live_started_at)return'';const n=Math.floor((Date.now()-Date.parse(m.live_started_at))/6e4)+1;return n>0&&n<200?`<br><b>${halfName(m.live_half)}</b> ${n}′`:''}
 /* A card that is not itself a link lets each team open its own page. */
 const side=(id,inCard)=>inCard?`<div class="side">${tlogo(id)}${esc(tname(id))}</div>`:`<a class="side" href="#/team/${id}">${tlogo(id)}${esc(tname(id))}</a>`;
 function card(m,link=true){

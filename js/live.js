@@ -33,15 +33,37 @@ function screen(m){
     h+=S.step?wizard(m):`<div class="lgrid">${['goal','yellow','red'].map(t=>btn('event',t,NAME[t],'big '+t)).join('')}</div><div class="lgrid">${paused?btn('phase','resume','ابدأ الشوط التاني'):m.live_half===2?btn('phase','finish','إنهاء الماتش'):btn('phase','half','إنهاء الشوط الأول')}</div>`;
     h+=`<h2>الأحداث</h2><div class="box">${[...events(m)].reverse().map(e=>`<div class="row"><b>${e.minute??'-'}′ <br><small>${e.half===2?'الشوط التاني':'الشوط الأول'}</small></b><span class="grow">${NAME[e.type]}، ${esc(tn(e.team_id))}<br>${esc(pn(e.player_id))||'<em>ناقص بيانات</em>'}${e.assist_player_id?`، أسيست ${esc(pn(e.assist_player_id))}`:''}</span>${btn('edit',e.id,'عدّل','small')}${btn('del',e.id,'امسح','small')}</div>`).join('')||'<p>لسه مفيش أحداث</p>'}</div>`;
   }
-  if(admin(m))h+=`<h2>مين يدير الماتش</h2><div class="box">${(S.opsFor===m.id&&S.ops||[]).map(o=>`<div class="row"><span class="grow" dir="ltr">${esc(o.email)}</span>${btn('unassign',o.user_id,'شيل','small')}</div>`).join('')}<label>إيميل الحساب<input id="lmail" type="email" dir="ltr"></label>${btn('assign','','عيّنه','small')}</div>`;
+  if(admin(m))h+=`<h2>مين يدير الماتش</h2><div class="box">${(S.opsFor===m.id&&S.ops||[]).map(o=>`<div class="row"><span class="grow" dir="ltr">${esc(o.email)}<br>${esc(o.phone||'')}</span>${o.phone?`<a class="btn ghost" target="_blank" rel="noopener" href="${wa(m,o.phone)}">واتساب</a>`:''}${btn('unassign',o.user_id,'شيل','small')}</div>`).join('')}<label>إيميل الحساب<input id="lmail" type="email" dir="ltr"></label><label>رقم الواتساب (لو متسجل قبل كده سيبه فاضي)<input id="lphone" type="tel" inputmode="numeric" dir="ltr" maxlength="11"></label>${btn('assign','','عيّنه','small')}</div>`;
   return h;
 }
+const when=m=>m.kickoff_at?new Intl.DateTimeFormat('ar-EG-u-nu-latn',{weekday:'long',day:'numeric',month:'long',hour:'numeric',minute:'2-digit'}).format(new Date(m.kickoff_at)):App.day(m)||'الميعاد لسه ما اتحددش';
+const title=m=>`${tn(m.home_team_id)} × ${tn(m.away_team_id)}`;
+const wa=(m,p)=>`https://wa.me/2${p}?text=${encodeURIComponent(`تم إسناد إدارة ماتش ليك\n${title(m)}\n${when(m)}${m.venue?'\n'+m.venue:''}\nسجّل دخولك وافتح اللينك:\n${location.origin}/#/live/${m.id}`)}`;
+const row=x=>`<a class="row" href="#/live/${x.id}"><span class="grow">${esc(title(x))}</span><span class="meta">${x.status==='live'?'شغال دلوقتي':esc(when(x))}</span></a>`;
+const open_=m=>m.status!=='finished'&&m.status!=='cancelled';
+const me=App.views.me;
+App.views.me=(...a)=>{const list=App.preview?[]:D().matches.filter(x=>S.mine.has(x.id)&&open_(x));return me(...a)+(list.length?`<h2>اللايف</h2><div class="box">${list.map(row).join('')}</div>`:'')};
+/* Assignment notice: ignore = never again, later = after an hour. */
+const key=id=>`live-ask:${App.user?.id}:${id}`;
+const seen=id=>{try{const v=localStorage.getItem(key(id));return v==='x'||+v>Date.now()}catch{return false}};
+const keep=(id,v)=>{try{localStorage.setItem(key(id),v)}catch{}};
+function ask(){
+  if(!D()||!App.user||App.preview||document.querySelector('#liveask'))return;
+  const m=D().matches.find(x=>S.mine.has(x.id)&&open_(x)&&!seen(x.id));
+  if(!m||location.hash==='#/live/'+m.id)return;
+  const d=document.createElement('dialog');d.id='liveask';
+  d.innerHTML=`<h2>تم إسناد إدارة مباراة ليك</h2><p><b>${esc(title(m))}</b><br>${esc(when(m))}</p><button class="btn livebtn" value="go">روح لصفحة اللايف</button><button class="btn ghost" value="later">ذكّرني بعدين</button><button class="btn ghost" value="skip">تجاهل</button>`;
+  d.addEventListener('click',e=>{const v=e.target.value;if(!v)return;keep(m.id,v==='later'?Date.now()+36e5:'x');d.remove();if(v==='go')location.hash='#/live/'+m.id;else ask()});
+  d.addEventListener('cancel',()=>{keep(m.id,Date.now()+36e5);d.remove()});
+  document.body.append(d);d.showModal();
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()});
 App.views.live=id=>{
   const m=id&&D().matches.find(x=>x.id===id);
   if(m&&can(m)){if(admin(m)&&S.opsFor!==id){S.opsFor=id;S.ops=null;ops(id)}return screen(m)}
   const today=App.today(),list=D().matches.filter(x=>can(x)&&(x.status==='live'||(['scheduled','postponed'].includes(x.status)&&(App.day(x)===today||S.mine.has(x.id)||admin(x)))));
   list.sort((a,b)=>(b.status==='live')-(a.status==='live')||(App.day(a)||'9').localeCompare(App.day(b)||'9'));
-  return`<h1>اللايف</h1><div class="box">${list.slice(0,20).map(x=>`<a class="row" href="#/live/${x.id}"><span class="grow">${esc(tn(x.home_team_id))} × ${esc(tn(x.away_team_id))}</span><span class="meta">${x.status==='live'?'شغال دلوقتي':App.day(x)||''}</span></a>`).join('')||'<p>مفيش ماتشات ليك دلوقتي</p>'}</div>`;
+  return`<h1>اللايف</h1><div class="box">${list.slice(0,20).map(row).join('')||'<p>مفيش ماتشات ليك دلوقتي</p>'}</div>`;
 };
 async function rpc(fn,args){const{data,error}=await sb.rpc(fn,args);if(error){say(error.code==='42501'?'معندكش صلاحية':error.message);throw error}return data}
 async function ops(id,extra){S.ops=await rpc('live_operator',{p_match:id,...extra});App.render()}
@@ -50,7 +72,7 @@ const fromRow=e=>({id:e.id,team:e.team_id,type:e.type,player:e.player_id,assist:
 async function tap(act,v,m){
   let s=S.step;
   if(act==='phase'){if(v==='finish'&&!confirm('تنهي الماتش؟'))return;await rpc('live_phase',{p_match:m.id,p_action:v});S.step=null;return App.reload()}
-  if(act==='assign')return ops(m.id,{p_email:document.querySelector('#lmail').value});
+  if(act==='assign')return ops(m.id,{p_email:document.querySelector('#lmail').value,p_phone:document.querySelector('#lphone').value.trim()||null});
   if(act==='unassign')return ops(m.id,{p_remove:v});
   if(act==='event'){S.other=false;S.step={type:v,minute:now(m)};return}
   if(act==='cancel'||act==='later'){S.step=null;return}
@@ -84,9 +106,13 @@ document.addEventListener('click',async e=>{
   try{await tap(b.dataset.live,b.dataset.v,m)}catch(x){console.warn(x)}
   finally{S.busy=false;b.disabled=false;App.render()}
 });
-sb.auth.onAuthStateChange((_,s)=>setTimeout(async()=>{
-  const{data}=s?await sb.from('match_operators').select('match_id').eq('user_id',s.user.id):{data:[]};
-  S.mine=new Set((data||[]).map(r=>r.match_id));S.opsFor=null;if(D())App.render();
-},0));
+let uid=null;
+async function load(){
+  const{data,error}=uid?await sb.from('match_operators').select('match_id').eq('user_id',uid):{data:[]};
+  if(error)return;
+  S.mine=new Set(data.map(r=>r.match_id));S.opsFor=null;
+  (function wait(){if(!D()||(uid&&!App.user))return setTimeout(wait,500);if(!document.activeElement?.matches('input,textarea,select'))App.render();ask()})();
+}
+sb.auth.onAuthStateChange((e,s)=>{const id=s?.user?.id||null;if(id===uid)return;uid=id;document.querySelector('#liveask')?.remove();setTimeout(load,0)});
 window.LiveOps={button:m=>can(m)&&m.status!=='finished'&&m.status!=='cancelled'?`<a class="btn livebtn" href="#/live/${m.id}">إدارة اللايف</a> `:''};
 })();

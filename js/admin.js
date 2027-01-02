@@ -212,7 +212,7 @@ match(id){
   ${[['stream_url',L('البث','Stream')],['highlights_url',L('الملخص','Highlights')],['recording_url',L('التسجيل','Recording')],['facebook_url','Facebook']].map(([k,l])=>field(l,k,m[k]||'','type="url" dir="ltr" placeholder="https://"')).join('')}</details>
   <button class="btn">${L('احفظ','Save')}</button></form>`;
   if(isNew)return head(L('ماتش جديد','New match'),'#/admin/matches')+details;
-  const s=m.status,acts=[s!=='live'&&s!=='finished'&&['live',L('ابدأ اللايف','Start live'),''],s!=='finished'&&['finished',L('أنهِ الماتش','Finish'),''],
+  const s=m.status,acts=[s!=='finished'&&['finished',L('أنهِ الماتش','Finish'),''],
     s==='finished'&&m.estimated&&['confirm',L('اعتمد النتيجة','Confirm result'),''],s==='scheduled'&&['postponed',L('أجّل','Postpone'),'ghost'],s!=='cancelled'&&s!=='finished'&&['cancelled',L('الغِ','Cancel'),'ghost'],
     s!=='scheduled'&&['scheduled',L('رجّعه «لم يبدأ»','Back to scheduled'),'ghost'],['delete',L('امسح','Delete'),'danger']].filter(Boolean);
   const ev=D().events.get(m.id)||[];

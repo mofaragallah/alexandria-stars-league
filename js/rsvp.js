@@ -58,6 +58,7 @@ function cardList(el){
     return`<div class="box">${d?teamCard(m,t,d,name):`<b>${esc(name)}</b>`}<p class="meta">${esc([when(m.kickoff_at),m.venue].filter(Boolean).join('، '))||'الميعاد لسه ما اتحددش'}</p></div>`}).join('');
 }
 function slot(m){
+  if(!['scheduled','postponed'].includes(m.status)||(m.kickoff_at&&Date.parse(m.kickoff_at)-Date.now()<=18e5))return'';
   const cards=teamsFor(m).map(t=>{const d=S.data[m.id+t];if(!d)return'';
     return`<div class="rsvp-team">${teamCard(m,t,d,tname(t))}</div>`}).join('');
   return cards&&`<div class="box">${cards}</div>`;
