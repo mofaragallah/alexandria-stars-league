@@ -30,7 +30,7 @@ async function load(){
   D.team=new Map(D.teams.map(x=>[x.id,x]));D.player=new Map(D.players.map(x=>[x.id,x]));
   D.allMatches=D.matches.sort((a,b)=>(day(b)||'').localeCompare(day(a)||''));
   D.events=new Map();for(const e of D.match_events){if(!D.events.has(e.match_id))D.events.set(e.match_id,[]);D.events.get(e.match_id).push(e)}
-  for(const l of D.events.values())l.sort((a,b)=>(a.minute??999)-(b.minute??999));
+  for(const l of D.events.values())l.sort((a,b)=>(a.half||1)-(b.half||1)||(a.minute??999)-(b.minute??999));
   scope(false);
   // Squad change requests are private to team officials and management; guests never ask for them.
   const signed=(await sb.auth.getSession()).data.session;
@@ -56,10 +56,10 @@ const rules=c=>D.competition_rules.filter(r=>r.competition_id===c).sort((a,b)=>b
 function scorers(m,team){
   const g=new Map();
   for(const e of D.events.get(m.id)||[])if(e.team_id===team&&['goal','penalty','own_goal'].includes(e.type)){
-    const n=pname(e);if(!g.has(n))g.set(n,{c:0,mins:[]});const x=g.get(n);x.c++;if(e.minute!=null)x.mins.push(e.minute)}
-  return[...g].map(([n,x])=>`<div>${esc(n)}${x.mins.length?` <span dir="ltr">${x.mins.map(v=>v+'′').join(' ')}</span>`:x.c>1?` <span dir="ltr">×${x.c}</span>`:''}</div>`).join('');
+    const n=pname(e);if(!g.has(n))g.set(n,{c:0,mins:[]});const x=g.get(n);x.c++;if(e.minute!=null)x.mins.push(e.minute+'′'+(e.half===2?(lang==='ar'?' ش2':' 2H'):''))}
+  return[...g].map(([n,x])=>`<div>${esc(n)}${x.mins.length?` <span dir="ltr">${x.mins.join('، ')}</span>`:x.c>1?` <span dir="ltr">×${x.c}</span>`:''}</div>`).join('');
 }
-function minute(m){if(m.status==='live'&&m.live_paused_minute!=null)return lang==='ar'?' استراحة':' HT';if(m.status!=='live'||!m.live_started_at)return'';const n=Math.floor((Date.now()-Date.parse(m.live_started_at))/6e4)+1;return n>0&&n<200?` ${n}′`:''}
+function minute(m){if(m.status==='live'&&m.live_paused_minute!=null)return lang==='ar'?' بين الشوطين':' HT';if(m.status!=='live'||!m.live_started_at)return'';const n=Math.floor((Date.now()-Date.parse(m.live_started_at))/6e4)+1;return n>0&&n<200?` ${m.live_half===2?(lang==='ar'?'ش2 ':'2H '):''}${n}′`:''}
 /* A card that is not itself a link lets each team open its own page. */
 const side=(id,inCard)=>inCard?`<div class="side">${tlogo(id)}${esc(tname(id))}</div>`:`<a class="side" href="#/team/${id}">${tlogo(id)}${esc(tname(id))}</a>`;
 function card(m,link=true){
@@ -156,7 +156,7 @@ match(id){
   const m=D.matches.find(x=>x.id===id);if(!m)return views.matches();
   const ev=D.events.get(id)||[];
   const links=[['stream_url','stream','play'],['highlights_url','highlights','play'],['recording_url','recording','play'],['facebook_url','fb','ext']].filter(([k])=>url(m[k])).map(([k,l,i])=>`<a class="btn ghost" href="${url(m[k])}" target="_blank" rel="noopener">${icon(i)}${t(l)}</a>`).join(' ');
-  const timeline=ev.length?ev.map(e=>`<div class="row"><b dir="ltr">${e.minute!=null?e.minute+'′':'-'}</b>${e.type==='yellow'?`<span class="card-y" role="img" aria-label="${t('yellows')}"></span>`:e.type==='red'?`<span class="card-r" role="img" aria-label="${t('reds')}"></span>`:ball.replace('class="ball"','class="i"')}<span class="grow">${esc(pname(e))}${e.type==='penalty'?` (${t('pen')})`:''}${e.assist_player_id?` <span class="meta">${esc(D.player.get(e.assist_player_id)?.full_name)}</span>`:''}</span><span class="meta">${esc(tname(e.team_id))}</span></div>`).join(''):`<p class="empty">${t('noEvents')}</p>`;
+  const timeline=ev.length?ev.map(e=>`<div class="row"><b dir="ltr">${e.minute!=null?e.minute+'′'+(e.half===2?(lang==='ar'?' ش2':' 2H'):''):'-'}</b>${e.type==='yellow'?`<span class="card-y" role="img" aria-label="${t('yellows')}"></span>`:e.type==='red'?`<span class="card-r" role="img" aria-label="${t('reds')}"></span>`:ball.replace('class="ball"','class="i"')}<span class="grow">${esc(pname(e))}${e.type==='penalty'?` (${t('pen')})`:''}${e.assist_player_id?` <span class="meta">${esc(D.player.get(e.assist_player_id)?.full_name)}</span>`:''}</span><span class="meta">${esc(tname(e.team_id))}</span></div>`).join(''):`<p class="empty">${t('noEvents')}</p>`;
   const lineup=team=>{const l=D.lineups.find(x=>x.match_id===id&&x.team_id===team&&x.status==='approved');
     return`<div class="box"><b>${esc(tname(team))}</b>${l?D.lineup_players.filter(p=>p.lineup_id===l.id).sort((a,b)=>b.is_starter-a.is_starter).map(p=>`<a class="row" href="#/player/${p.player_id}"><span class="grow">${esc(D.player.get(p.player_id)?.full_name)}</span><span class="meta">${t(p.is_starter?'starters':'subs')}</span></a>`).join(''):`<p class="meta">${t('noLineup')}</p>`}</div>`};
   const count=(team,types)=>ev.filter(e=>e.team_id===team&&types.includes(e.type)).length;

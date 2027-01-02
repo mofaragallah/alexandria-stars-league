@@ -27,11 +27,11 @@ const timing=m=>`<div class="lgrid">${btn('now','','دلوقتي',S.other?'':'on
 
 function screen(m){
   const live=m.status==='live',paused=m.live_paused_minute!=null;
-  let h=`<div class="box lscore"><span>${esc(tn(m.home_team_id))}</span><b dir="ltr">${m.away_score??0} - ${m.home_score??0}</b><span>${esc(tn(m.away_team_id))}</span><small>${live?(paused?'استراحة':`الدقيقة ${now(m)}`):m.status==='finished'?'انتهى':'لسه ما بدأش'}</small></div>`;
+  let h=`<div class="box lscore"><span>${esc(tn(m.home_team_id))}</span><b dir="ltr">${m.away_score??0} - ${m.home_score??0}</b><span>${esc(tn(m.away_team_id))}</span><small>${live?(paused?'انتهى الشوط الأول':`الشوط ${m.live_half===2?'التاني':'الأول'}، الدقيقة ${now(m)}`):m.status==='finished'?'انتهى':'لسه ما بدأش'}</small></div>`;
   if(m.status==='scheduled'||m.status==='postponed')h+=btn('phase','start','ابدأ الماتش','red');
   if(live){
-    h+=S.step?wizard(m):`<div class="lgrid">${['goal','yellow','red'].map(t=>btn('event',t,NAME[t],'big '+t)).join('')}</div><div class="lgrid">${paused?btn('phase','resume','ابدأ الشوط التاني'):btn('phase','half','استراحة')}${btn('phase','finish','صافرة النهاية')}</div>`;
-    h+=`<h2>الأحداث</h2><div class="box">${[...events(m)].reverse().map(e=>`<div class="row"><b>${e.minute??'-'}′</b><span class="grow">${NAME[e.type]}، ${esc(tn(e.team_id))}<br>${esc(pn(e.player_id))||'<em>ناقص بيانات</em>'}${e.assist_player_id?`، أسيست ${esc(pn(e.assist_player_id))}`:''}</span>${btn('edit',e.id,'عدّل','small')}${btn('del',e.id,'امسح','small')}</div>`).join('')||'<p>لسه مفيش أحداث</p>'}</div>`;
+    h+=S.step?wizard(m):`<div class="lgrid">${['goal','yellow','red'].map(t=>btn('event',t,NAME[t],'big '+t)).join('')}</div><div class="lgrid">${paused?btn('phase','resume','ابدأ الشوط التاني'):m.live_half===2?btn('phase','finish','إنهاء الماتش'):btn('phase','half','إنهاء الشوط الأول')}</div>`;
+    h+=`<h2>الأحداث</h2><div class="box">${[...events(m)].reverse().map(e=>`<div class="row"><b>${e.minute??'-'}′ ${e.half===2?'ش2':'ش1'}</b><span class="grow">${NAME[e.type]}، ${esc(tn(e.team_id))}<br>${esc(pn(e.player_id))||'<em>ناقص بيانات</em>'}${e.assist_player_id?`، أسيست ${esc(pn(e.assist_player_id))}`:''}</span>${btn('edit',e.id,'عدّل','small')}${btn('del',e.id,'امسح','small')}</div>`).join('')||'<p>لسه مفيش أحداث</p>'}</div>`;
   }
   if(admin(m))h+=`<h2>مين يدير الماتش</h2><div class="box">${(S.opsFor===m.id&&S.ops||[]).map(o=>`<div class="row"><span class="grow" dir="ltr">${esc(o.email)}</span>${btn('unassign',o.user_id,'شيل','small')}</div>`).join('')}<label>إيميل الحساب<input id="lmail" type="email" dir="ltr"></label>${btn('assign','','عيّنه','small')}</div>`;
   return h;
@@ -61,7 +61,7 @@ async function tap(act,v,m){
   if(act==='team'){
     s.team=v;
     if(!isGoal(s.type)){s.at='player';return}
-    if(events(m).some(e=>isGoal(e.type)&&e.team_id===v&&Math.abs((e.minute??-9)-s.minute)<1)&&!confirm('فيه هدف متسجل لنفس الفريق في نفس الدقيقة. تسجل تاني؟')){S.step=null;return}
+    if(events(m).some(e=>isGoal(e.type)&&e.team_id===v&&e.half===(m.live_half||1)&&Math.abs((e.minute??-9)-s.minute)<1)&&!confirm('فيه هدف متسجل لنفس الفريق في نفس الدقيقة. تسجل تاني؟')){S.step=null;return}
     s.id=await write(m,s);s.at='type';say('الهدف اتسجل',1500);return App.reload();
   }
   if(act==='type'){s.type=v;s.assist=null;s.at='player';await write(m,s);return App.reload()}

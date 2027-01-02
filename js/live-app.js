@@ -26,7 +26,7 @@ function apply(n,rows){
   else D[n]=rows;
   if(n==='teams')D.team=new Map(rows.map(x=>[x.id,x]));
   if(n==='players')D.player=new Map(rows.map(x=>[x.id,x]));
-  if(n==='match_events'){D.events=new Map();for(const e of rows){if(!D.events.has(e.match_id))D.events.set(e.match_id,[]);D.events.get(e.match_id).push(e)}for(const l of D.events.values())l.sort((a,b)=>(a.minute??999)-(b.minute??999))}
+  if(n==='match_events'){D.events=new Map();for(const e of rows){if(!D.events.has(e.match_id))D.events.set(e.match_id,[]);D.events.get(e.match_id).push(e)}for(const l of D.events.values())l.sort((a,b)=>(a.half||1)-(b.half||1)||(a.minute??999)-(b.minute??999))}
 }
 async function flush(){
   flushT=0;
